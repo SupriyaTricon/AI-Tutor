@@ -1,0 +1,59 @@
+import logging
+from typing import AsyncGenerator
+
+import asyncpg
+
+from app.core.config import settings
+
+logger = logging.getLogger(__name__)
+
+# Module-level pool references — initialised during app lifespan
+_shared_pool: asyncpg.Pool | None = None
+_team3_pool: asyncpg.Pool | None = None
+
+
+async def init_pools() -> None:
+    """Create asyncpg connection pools. Called on app startup."""
+    global _shared_pool, _team3_pool
+
+    logger.info("Initialising database connection pools")
+
+    _shared_pool = await asyncpg.create_pool(
+        dsn=settings.database_url_shared,
+        min_size=2,
+        max_size=10,
+    )
+
+    _team3_pool = await asyncpg.create_pool(
+        dsn=settings.database_url_team3,
+        min_size=2,
+        max_size=10,
+    )
+
+    logger.info("Database connection pools ready")
+
+
+async def close_pools() -> None:
+    """Close asyncpg connection pools. Called on app shutdown."""
+    if _shared_pool:
+        await _shared_pool.close()
+    if _team3_pool:
+        await _team3_pool.close()
+
+    logger.info("Database connection pools closed")
+
+
+async def get_shared_db() -> AsyncGenerator[asyncpg.Connection, None]:
+    """Yield a connection from the shared (read-only) pool."""
+    if _shared_pool is None:
+        raise RuntimeError("Shared DB pool is not initialised")
+    async with _shared_pool.acquire() as conn:
+        yield conn
+
+
+async def get_team3_db() -> AsyncGenerator[asyncpg.Connection, None]:
+    """Yield a connection from the Team 3 (read/write) pool."""
+    if _team3_pool is None:
+        raise RuntimeError("Team 3 DB pool is not initialised")
+    async with _team3_pool.acquire() as conn:
+        yield conn
