@@ -1,6 +1,8 @@
-from fastapi import APIRouter, BackgroundTasks, Depends, UploadFile
+import uuid
 
-from app.core.dependencies import Team3DB
+from fastapi import APIRouter, BackgroundTasks, HTTPException, UploadFile
+
+from app.core.dependencies import SharedDB, Team3DB
 from app.modules.ingestion.schemas import DocumentStatusResponse, UploadDocumentResponse
 from app.modules.ingestion.service import IngestionService
 
@@ -13,6 +15,7 @@ async def upload_document(
     module_id: str,
     background_tasks: BackgroundTasks,
     db: Team3DB,
+    shared_db: SharedDB,
 ) -> UploadDocumentResponse:
     """
     Upload a PDF or DOCX document for a given module.
@@ -20,10 +23,31 @@ async def upload_document(
     The document is ingested asynchronously. Poll /tutor/documents/{doc_id}/status
     to check progress.
     """
-    # TODO: verify the module exists in the shared DB
-    # TODO: validate file type (PDF, DOCX only)
+    # 1. Validate module_id is a UUID
+    try:
+        module_uuid = uuid.UUID(module_id)
+    except ValueError as e:
+        raise HTTPException(
+            status_code=400, detail="Invalid module_id format. Must be a UUID."
+        ) from e
+
+    # 2. Verify the module exists in the shared DB
+    module_row = await shared_db.fetchrow(
+        "SELECT id FROM modules WHERE id = $1",
+        module_uuid,
+    )
+    if not module_row:
+        raise HTTPException(status_code=400, detail=f"Module {module_id} does not exist.")
+
+    # 3. Validate file extension (PDF, DOCX only)
+    filename = file.filename or "unnamed"
+    if not (filename.lower().endswith(".pdf") or filename.lower().endswith(".docx")):
+        raise HTTPException(
+            status_code=400, detail="Unsupported file format. Only PDF and DOCX are allowed."
+        )
+
     svc = IngestionService(db)
-    doc = await svc.create_document_record(module_id, file.filename or "unnamed")
+    doc = await svc.create_document_record(module_id, filename)
     raw_bytes = await file.read()
     background_tasks.add_task(svc.run_pipeline, doc.id, raw_bytes)
     return UploadDocumentResponse(doc_id=doc.id)
