@@ -31,14 +31,14 @@ async def create_session(
     user: User = Depends(current_user),
 ) -> CreateSessionResponse:
     """
-    Open a new tutor session for a user on a module.
+    Open a new tutor session for a user on a skill.
 
-    Verifies the user is assigned to the module before creating the session.
-    Only one active session per user per module is allowed.
+    Verifies the user has a skill details row before creating the session.
+    Only one active session per user per skill is allowed.
 
     TODO: check user_skill_details in shared DB
     TODO: INSERT INTO sessions (...) RETURNING id
-    TODO: enforce UNIQUE(user_id, module_id) WHERE status='active'
+    TODO: enforce UNIQUE(user_id, skill_id) WHERE status='active'
     """
     raise NotImplementedError
 

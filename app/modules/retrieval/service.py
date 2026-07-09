@@ -1,11 +1,12 @@
 """
-RAG retrieval — pgvector HNSW similarity search, always scoped to a module.
+RAG retrieval — pgvector HNSW similarity search, always scoped to a skill.
 
-The retrieval query enforces module_id scoping at the SQL level.
+The retrieval query enforces skill_id scoping at the SQL level.
 This is the retrieval guardrail — it is not possible to retrieve chunks
-from a module the employee is not currently working in.
+from a skill the user is not currently working in.
 """
 import logging
+from uuid import UUID
 
 import asyncpg
 
@@ -23,16 +24,16 @@ class RetrievalService:
     async def retrieve(
         self,
         query: str,
-        module_id: str,
+        skill_id: UUID,
         top_k: int = DEFAULT_TOP_K,
     ) -> list[RetrievedChunk]:
         """
-        Embed the query and return the top-k most similar chunks for the module.
+        Embed the query and return the top-k most similar chunks for the skill.
 
-        The WHERE module_id = $2 clause is mandatory — never remove it.
+        The WHERE skill_id = $2 clause is mandatory — never remove it.
 
         TODO: call embed_chunks([query]) from ingestion.embedder
-        TODO: run pgvector cosine similarity query with module_id filter
+        TODO: run pgvector cosine similarity query with skill_id filter
         TODO: return list of RetrievedChunk
         """
         raise NotImplementedError

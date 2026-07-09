@@ -8,6 +8,8 @@ Schema is managed via Alembic migrations in migrations/versions/.
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
+from typing import Any
+from uuid import UUID
 
 
 class DocumentStatus(StrEnum):
@@ -15,6 +17,12 @@ class DocumentStatus(StrEnum):
     INDEXING = "indexing"
     READY = "ready"
     FAILED = "failed"
+
+
+class DocumentSource(StrEnum):
+    UPLOAD = "upload"
+    LMS_SYNC = "lms_sync"
+    URL = "url"
 
 
 class MessageRole(StrEnum):
@@ -42,11 +50,26 @@ class GuardrailResult(StrEnum):
 
 
 @dataclass
+class SkillContext:
+    id: UUID
+    skill_id: UUID
+    user_id: UUID
+    skill_name: str
+    target_role: str
+    roadmap_id: UUID | None
+    allowed_topics: list[str]
+    courses: list[dict[str, Any]]
+    skill_level: str
+    synced_at: datetime
+    created_at: datetime
+
+
+@dataclass
 class Document:
-    id: str
-    module_id: str
-    title: str | None
-    source: str  # upload | lms_sync
+    id: UUID
+    skill_id: UUID
+    title: str
+    source: DocumentSource
     storage_path: str | None
     status: DocumentStatus
     page_count: int | None
@@ -55,9 +78,9 @@ class Document:
 
 @dataclass
 class DocumentChunk:
-    id: str
-    document_id: str
-    module_id: str  # denormalised for fast scoped retrieval
+    id: UUID
+    document_id: UUID
+    skill_id: UUID  # denormalised for fast scoped retrieval
     chunk_text: str
     embedding: list[float]
     section_title: str | None
@@ -68,10 +91,11 @@ class DocumentChunk:
 
 @dataclass
 class Session:
-    id: str
-    user_id: str
-    module_id: str
-    document_id: str | None
+    id: UUID
+    user_id: UUID
+    skill_id: UUID
+    skill_context_id: UUID
+    document_id: UUID | None
     status: SessionStatus
     created_at: datetime
     ended_at: datetime | None
@@ -79,8 +103,8 @@ class Session:
 
 @dataclass
 class Message:
-    id: str
-    session_id: str
+    id: UUID
+    session_id: UUID
     role: MessageRole
     content: str
     sources: list[dict] = field(default_factory=list)  # [{chunk_id, doc_id, section, page}]
@@ -94,9 +118,9 @@ class Message:
 
 @dataclass
 class Feedback:
-    id: str
-    message_id: str
-    user_id: str
+    id: UUID
+    message_id: UUID
+    user_id: UUID
     rating: str  # up | down
     comment: str | None
     created_at: datetime
@@ -104,9 +128,10 @@ class Feedback:
 
 @dataclass
 class GuardrailLog:
-    id: str
-    user_id: str
-    session_id: str | None
+    id: UUID
+    user_id: UUID
+    session_id: UUID | None
+    skill_id: UUID | None
     check_type: CheckType
     result: GuardrailResult
     query_snippet: str  # max 120 chars

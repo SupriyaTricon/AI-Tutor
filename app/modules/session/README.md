@@ -37,8 +37,8 @@ guard node (M2)
 
 ## Key design constraints
 
-- Session creation must verify `employee_modules` in the shared DB before inserting — employees cannot self-assign modules.
-- Only one `active` session per `(user_id, module_id)` — enforced by a partial unique index in the DB.
+- Session creation must verify `user_skill_details` in the shared DB before inserting — users cannot self-assign skills.
+- Only one `active` session per `(user_id, skill_id)` — enforced by a partial unique index in the DB.
 - `memory.py` reads directly from Postgres (no Redis for MVP). Fetch the last `SESSION_MEMORY_TURNS` messages ordered by `created_at DESC`, then reverse to chronological order before passing to the prompt builder.
 - Every assistant message must be persisted with `model_version`, `prompt_version`, `grounded`, and `guardrail_passed` set correctly.
 
@@ -54,4 +54,4 @@ guard node (M2)
 make test-m5
 ```
 
-Key things to test: session creation blocks unassigned modules, duplicate active sessions are rejected, blocked queries return the redirect message without calling the LLM, messages are persisted with correct metadata.
+Key things to test: session creation blocks unassigned skills, duplicate active sessions are rejected, blocked queries return the redirect message without calling the LLM, messages are persisted with correct metadata.

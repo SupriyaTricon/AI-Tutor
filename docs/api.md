@@ -16,7 +16,7 @@ POST /tutor/documents
 Content-Type: multipart/form-data
 
 Query params:
-  module_id  string  required  UUID of the module this document belongs to
+  skill_id  string  required  UUID of the skill this document belongs to
 
 Body:
   file  File  required  PDF or DOCX
@@ -45,12 +45,12 @@ POST /tutor/sessions
 Content-Type: application/json
 
 Body:
-  { "module_id": "uuid", "document_id": "uuid (optional)" }
+  { "skill_id": "uuid", "document_id": "uuid (optional)" }
 
 Response 201:
   { "session_id": "uuid" }
 
-Error 403: Module not assigned to this employee
+Error 403: Skill not assigned to this user
 ```
 
 ### Send a message

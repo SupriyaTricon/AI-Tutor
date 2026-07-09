@@ -1,4 +1,5 @@
 import logging
+from uuid import UUID
 
 import asyncpg
 
@@ -15,17 +16,17 @@ class IngestionService:
     def __init__(self, db: asyncpg.Connection) -> None:
         self.db = db
 
-    async def create_document_record(self, module_id: str, filename: str) -> Document:
+    async def create_document_record(self, skill_id: UUID, filename: str) -> Document:
         """Insert a new document row with status=pending and return it."""
         # TODO: implement DB insert
         raise NotImplementedError
 
-    async def get_status(self, doc_id: str) -> DocumentStatusResponse:
+    async def get_status(self, doc_id: UUID) -> DocumentStatusResponse:
         """Fetch the current ingestion status for a document."""
         # TODO: query documents table by doc_id
         raise NotImplementedError
 
-    async def run_pipeline(self, doc_id: str, raw_bytes: bytes) -> None:
+    async def run_pipeline(self, doc_id: UUID, raw_bytes: bytes) -> None:
         """
         Full ingestion pipeline — runs as a background task.
 
@@ -50,13 +51,13 @@ class IngestionService:
             logger.exception("Ingestion failed for document %s", doc_id)
             raise
 
-    async def _set_status(self, doc_id: str, status: DocumentStatus) -> None:
+    async def _set_status(self, doc_id: UUID, status: DocumentStatus) -> None:
         # TODO: UPDATE documents SET status=$1 WHERE id=$2
         raise NotImplementedError
 
     async def _insert_chunks(
         self,
-        doc_id: str,
+        doc_id: UUID,
         chunks: list,
         embeddings: list[list[float]],
     ) -> None:
