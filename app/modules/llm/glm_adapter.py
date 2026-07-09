@@ -1,16 +1,16 @@
 """
 GLM-5.2 adapter — calls the Z.ai OpenAI-compatible chat-completions endpoint.
 """
+import json
 import logging
 
 import httpx
+from tenacity import retry, stop_after_attempt, wait_exponential
 
 from app.core.config import settings
 from app.modules.llm.schemas import ChatMessage, LLMResponse
 
 logger = logging.getLogger(__name__)
-
-PROMPT_VERSION = "v0.1"
 
 
 class GLMAdapter:
@@ -23,26 +23,57 @@ class GLMAdapter:
             timeout=60.0,
         )
 
+    @retry(stop=stop_after_attempt(3), wait=wait_exponential(min=1, max=8))
     async def generate(
         self,
         messages: list[ChatMessage],
+        prompt_version: str,
         max_tokens: int = 1024,
         temperature: float = 0.2,
     ) -> LLMResponse:
-        """
-        Call the GLM-5.2 chat completions endpoint.
+        payload = {
+            "model": settings.llm_model,
+            "messages": [{"role": m.role, "content": m.content} for m in messages],
+            "max_tokens": max_tokens,
+            "temperature": temperature,
+        }
+        try:
+            resp = await self._client.post("/chat/completions", json=payload)
+            resp.raise_for_status()
+        except httpx.HTTPStatusError as e:
+            raise RuntimeError(f"LLM provider error ({e.response.status_code})") from e
+        except httpx.TimeoutException:
+            raise RuntimeError("LLM request timed out")
 
-        TODO: POST to /chat/completions with messages, model, max_tokens, temperature
-        TODO: parse response content, model, and usage from the JSON
-        TODO: add retry logic via tenacity for transient errors
-        TODO: raise LLMError on non-2xx responses
-        """
-        raise NotImplementedError
+        data = resp.json()
+        choice = data["choices"][0]["message"]
+        usage = data.get("usage", {})
 
-    async def stream(self, messages: list[ChatMessage]):  # type: ignore[override]
-        """
-        Stream tokens from GLM-5.2.
+        return LLMResponse(
+            content=choice["content"],
+            model=data.get("model", settings.llm_model),
+            prompt_tokens=usage.get("prompt_tokens", 0),
+            completion_tokens=usage.get("completion_tokens", 0),
+            prompt_version=prompt_version,
+        )
 
-        TODO: implement SSE streaming
-        """
-        raise NotImplementedError
+    async def stream(
+        self,
+        messages: list[ChatMessage],
+        prompt_version: str,
+    ):
+        payload = {
+            "model": settings.llm_model,
+            "messages": [{"role": m.role, "content": m.content} for m in messages],
+            "stream": True,
+        }
+        async with self._client.stream(
+            "POST", "/chat/completions", json=payload
+        ) as resp:
+            resp.raise_for_status()
+            async for line in resp.aiter_lines():
+                if line.startswith("data: ") and line != "data: [DONE]":
+                    chunk = json.loads(line[6:])
+                    delta = chunk["choices"][0]["delta"].get("content", "")
+                    if delta:
+                        yield delta

@@ -1,6 +1,9 @@
 """Tests for the LLM adapter factory and prompt builder (M4)."""
+from unittest.mock import patch
+
 import pytest
 
+from app.modules.llm.base import LLMAdapter
 from app.modules.llm.factory import get_llm
 from app.modules.llm.glm_adapter import GLMAdapter
 
@@ -10,8 +13,15 @@ class TestFactory:
         adapter = get_llm()
         assert isinstance(adapter, GLMAdapter)
 
+    def test_adapter_satisfies_protocol(self) -> None:
+        adapter = get_llm()
+        assert isinstance(adapter, LLMAdapter)
+
     def test_unknown_provider_raises_value_error(self) -> None:
-        pytest.skip("Not yet implemented — requires settings override in test")
+        with patch("app.modules.llm.factory.settings") as mock_settings:
+            mock_settings.llm_provider = "unknown_provider"
+            with pytest.raises(ValueError, match="Unknown LLM provider"):
+                get_llm()
 
 
 class TestPromptBuilder:
