@@ -32,7 +32,7 @@ async def upload_document(
 
 
 @router.get("/{doc_id}/status", response_model=DocumentStatusResponse)
-async def get_document_status(doc_id: UUID, db: Team3DB) -> DocumentStatusResponse:
+async def get_document_status(doc_id: int, db: Team3DB) -> DocumentStatusResponse:
     """Poll the ingestion status of a document."""
     svc = IngestionService(db)
     return await svc.get_status(doc_id)

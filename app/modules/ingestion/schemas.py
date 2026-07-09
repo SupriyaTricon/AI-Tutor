@@ -1,15 +1,13 @@
-from uuid import UUID
-
 from pydantic import BaseModel, Field
 
 
 class UploadDocumentResponse(BaseModel):
-    doc_id: UUID
+    doc_id: int
     status: str = "indexing"
 
 
 class DocumentStatusResponse(BaseModel):
-    doc_id: UUID
+    doc_id: int
     status: str  # pending | indexing | ready | failed
 
 

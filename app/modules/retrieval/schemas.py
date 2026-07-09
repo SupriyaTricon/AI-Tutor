@@ -1,11 +1,9 @@
 from dataclasses import dataclass
-from uuid import UUID
-
 
 @dataclass
 class RetrievedChunk:
-    chunk_id: UUID
-    doc_id: UUID
+    chunk_id: int
+    doc_id: int
     section_title: str | None
     page_number: int | None
     chunk_text: str

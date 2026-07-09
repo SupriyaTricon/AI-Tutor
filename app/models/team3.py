@@ -51,7 +51,7 @@ class GuardrailResult(StrEnum):
 
 @dataclass
 class SkillContext:
-    id: UUID
+    id: int
     skill_id: UUID
     user_id: UUID
     skill_name: str
@@ -66,7 +66,7 @@ class SkillContext:
 
 @dataclass
 class Document:
-    id: UUID
+    id: int
     skill_id: UUID
     title: str
     source: DocumentSource
@@ -78,8 +78,8 @@ class Document:
 
 @dataclass
 class DocumentChunk:
-    id: UUID
-    document_id: UUID
+    id: int
+    document_id: int
     skill_id: UUID  # denormalised for fast scoped retrieval
     chunk_text: str
     embedding: list[float]
@@ -91,11 +91,11 @@ class DocumentChunk:
 
 @dataclass
 class Session:
-    id: UUID
+    id: int
     user_id: UUID
     skill_id: UUID
-    skill_context_id: UUID
-    document_id: UUID | None
+    skill_context_id: int
+    document_id: int | None
     status: SessionStatus
     created_at: datetime
     ended_at: datetime | None
@@ -103,8 +103,8 @@ class Session:
 
 @dataclass
 class Message:
-    id: UUID
-    session_id: UUID
+    id: int
+    session_id: int
     role: MessageRole
     content: str
     sources: list[dict] = field(default_factory=list)  # [{chunk_id, doc_id, section, page}]
@@ -118,8 +118,8 @@ class Message:
 
 @dataclass
 class Feedback:
-    id: UUID
-    message_id: UUID
+    id: int
+    message_id: int
     user_id: UUID
     rating: str  # up | down
     comment: str | None
@@ -128,9 +128,9 @@ class Feedback:
 
 @dataclass
 class GuardrailLog:
-    id: UUID
+    id: int
     user_id: UUID
-    session_id: UUID | None
+    session_id: int | None
     skill_id: UUID | None
     check_type: CheckType
     result: GuardrailResult

@@ -5,11 +5,11 @@ from pydantic import BaseModel
 
 class CreateSessionRequest(BaseModel):
     skill_id: UUID
-    document_id: UUID | None = None
+    document_id: int | None = None
 
 
 class CreateSessionResponse(BaseModel):
-    session_id: UUID
+    session_id: int
 
 
 class SendMessageRequest(BaseModel):
@@ -17,8 +17,8 @@ class SendMessageRequest(BaseModel):
 
 
 class SourceReference(BaseModel):
-    chunk_id: UUID
-    doc_id: UUID
+    chunk_id: int
+    doc_id: int
     section_title: str | None = None
     page_number: int | None = None
 
@@ -35,7 +35,7 @@ class MessageHistory(BaseModel):
 
 
 class SessionHistoryResponse(BaseModel):
-    session_id: UUID
+    session_id: int
     messages: list[MessageHistory]
 
 

@@ -48,7 +48,7 @@ async def create_session(
     response_model=SendMessageResponse,
 )
 async def send_message(
-    session_id: str,
+    session_id: int,
     body: SendMessageRequest,
     db: Team3DB,
     user: User = Depends(current_user),
@@ -70,7 +70,7 @@ async def send_message(
     response_model=SessionHistoryResponse,
 )
 async def get_session_history(
-    session_id: str,
+    session_id: int,
     db: Team3DB,
     user: User = Depends(current_user),
 ) -> SessionHistoryResponse:
@@ -88,8 +88,8 @@ async def get_session_history(
     response_model=FeedbackResponse,
 )
 async def post_feedback(
-    session_id: str,
-    message_id: str,
+    session_id: int,
+    message_id: int,
     body: FeedbackRequest,
     db: Team3DB,
     user: User = Depends(current_user),

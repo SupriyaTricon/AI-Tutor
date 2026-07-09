@@ -28,8 +28,8 @@ BLOCKED_RESPONSE = (
 
 
 class TutorState(TypedDict):
-    session_id: str
-    user_id: str
+    session_id: int
+    user_id: UUID
     skill_id: UUID
     query: str
     skill_level: SkillLevel

@@ -21,12 +21,12 @@ class IngestionService:
         # TODO: implement DB insert
         raise NotImplementedError
 
-    async def get_status(self, doc_id: UUID) -> DocumentStatusResponse:
+    async def get_status(self, doc_id: int) -> DocumentStatusResponse:
         """Fetch the current ingestion status for a document."""
         # TODO: query documents table by doc_id
         raise NotImplementedError
 
-    async def run_pipeline(self, doc_id: UUID, raw_bytes: bytes) -> None:
+    async def run_pipeline(self, doc_id: int, raw_bytes: bytes) -> None:
         """
         Full ingestion pipeline — runs as a background task.
 
@@ -51,13 +51,13 @@ class IngestionService:
             logger.exception("Ingestion failed for document %s", doc_id)
             raise
 
-    async def _set_status(self, doc_id: UUID, status: DocumentStatus) -> None:
+    async def _set_status(self, doc_id: int, status: DocumentStatus) -> None:
         # TODO: UPDATE documents SET status=$1 WHERE id=$2
         raise NotImplementedError
 
     async def _insert_chunks(
         self,
-        doc_id: UUID,
+        doc_id: int,
         chunks: list,
         embeddings: list[list[float]],
     ) -> None:
