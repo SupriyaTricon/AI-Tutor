@@ -19,7 +19,7 @@ class InputGuardrail:
         self,
         query: str,
         module_id: str,
-        employee_id: str,
+        user_id: str,
     ) -> GuardrailCheckResult:
         """
         Check whether a query is within the scope of the given module.

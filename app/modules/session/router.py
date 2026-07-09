@@ -5,8 +5,8 @@ import logging
 
 from fastapi import APIRouter, Depends
 
-from app.core.dependencies import Team3DB, current_employee
-from app.models.shared import Employee
+from app.core.dependencies import Team3DB, current_user
+from app.models.shared import User
 from app.modules.session.memory import SessionMemory
 from app.modules.session.schemas import (
     CreateSessionRequest,
@@ -28,17 +28,17 @@ router = APIRouter(prefix="/tutor", tags=["session"])
 async def create_session(
     body: CreateSessionRequest,
     db: Team3DB,
-    employee: Employee = Depends(current_employee),
+    user: User = Depends(current_user),
 ) -> CreateSessionResponse:
     """
-    Open a new tutor session for an employee on a module.
+    Open a new tutor session for a user on a module.
 
-    Verifies the employee is assigned to the module before creating the session.
-    Only one active session per employee per module is allowed.
+    Verifies the user is assigned to the module before creating the session.
+    Only one active session per user per module is allowed.
 
-    TODO: check employee_modules in shared DB
+    TODO: check user_skill_details in shared DB
     TODO: INSERT INTO sessions (...) RETURNING id
-    TODO: enforce UNIQUE(employee_id, module_id) WHERE status='active'
+    TODO: enforce UNIQUE(user_id, module_id) WHERE status='active'
     """
     raise NotImplementedError
 
@@ -51,7 +51,7 @@ async def send_message(
     session_id: str,
     body: SendMessageRequest,
     db: Team3DB,
-    employee: Employee = Depends(current_employee),
+    user: User = Depends(current_user),
 ) -> SendMessageResponse:
     """
     Send a message in a session and get a tutor response.
@@ -72,7 +72,7 @@ async def send_message(
 async def get_session_history(
     session_id: str,
     db: Team3DB,
-    employee: Employee = Depends(current_employee),
+    user: User = Depends(current_user),
 ) -> SessionHistoryResponse:
     """Return the full message history for a session."""
     memory = SessionMemory(db)
@@ -92,7 +92,7 @@ async def post_feedback(
     message_id: str,
     body: FeedbackRequest,
     db: Team3DB,
-    employee: Employee = Depends(current_employee),
+    user: User = Depends(current_user),
 ) -> FeedbackResponse:
     """
     Submit thumbs up or down feedback for an assistant message.

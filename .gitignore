@@ -44,7 +44,7 @@ coverage.xml
 
 # Models cache (sentence-transformers downloads here)
 .cache/
-models/
+/models/
 
 # Alembic
 # Keep versions/ tracked, but not __pycache__ inside it
