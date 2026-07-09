@@ -31,7 +31,7 @@ Employee query
 Scope guardrail (M2) ──► blocked → polite redirect + log
       │ passed
       ▼
-Retrieval (M3) ──► pgvector similarity search (module-scoped)
+Retrieval (M3) ──► pgvector similarity search (skill-scoped)
       │
       ▼
 LLM generation (M4) ──► GLM-5.2 via pluggable adapter
@@ -265,7 +265,7 @@ Map to module names: `ingestion` `guardrail` `retrieval` `llm` `session` `core` 
 feat(ingestion): add PDF parser with section metadata
 fix(guardrail): correct cosine similarity threshold comparison
 refactor(llm): extract prompt builder into separate file
-test(retrieval): add unit tests for module_id scoping
+test(retrieval): add unit tests for skill_id scoping
 docs(session): update README with Postgres memory behaviour
 chore: add ruff to pre-commit hooks
 feat(llm)!: change LLMAdapter interface — breaks existing adapters

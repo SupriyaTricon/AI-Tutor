@@ -16,13 +16,13 @@ POST /tutor/documents
 Content-Type: multipart/form-data
 
 Query params:
-  module_id  string  required  UUID of the module this document belongs to
+  skill_id  string  required  UUID of the skill this document belongs to
 
 Body:
   file  File  required  PDF or DOCX
 
 Response 202:
-  { "doc_id": "uuid", "status": "indexing" }
+  { "doc_id": 1, "status": "indexing" }
 ```
 
 ### Poll ingestion status
@@ -31,7 +31,7 @@ Response 202:
 GET /tutor/documents/{doc_id}/status
 
 Response 200:
-  { "doc_id": "uuid", "status": "pending|indexing|ready|failed" }
+  { "doc_id": 1, "status": "pending|indexing|ready|failed" }
 ```
 
 ---
@@ -45,12 +45,12 @@ POST /tutor/sessions
 Content-Type: application/json
 
 Body:
-  { "module_id": "uuid", "document_id": "uuid (optional)" }
+  { "skill_id": "uuid", "document_id": 1 }
 
 Response 201:
-  { "session_id": "uuid" }
+  { "session_id": 1 }
 
-Error 403: Module not assigned to this employee
+Error 403: Skill not assigned to this user
 ```
 
 ### Send a message
@@ -67,7 +67,7 @@ Response 200:
     "response": "A vector embedding is...",
     "grounded": true,
     "sources": [
-      { "chunk_id": "...", "doc_id": "...", "section_title": "...", "page_number": 4 }
+      { "chunk_id": 1, "doc_id": 1, "section_title": "...", "page_number": 4 }
     ]
   }
 ```
@@ -79,7 +79,7 @@ GET /tutor/sessions/{session_id}/history
 
 Response 200:
   {
-    "session_id": "uuid",
+    "session_id": 1,
     "messages": [
       { "role": "user", "content": "..." },
       { "role": "assistant", "content": "..." }

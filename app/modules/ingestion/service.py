@@ -1,5 +1,6 @@
 import logging
 import uuid
+from uuid import UUID
 
 import asyncpg
 
@@ -17,20 +18,20 @@ class IngestionService:
     def __init__(self, db: asyncpg.Connection) -> None:
         self.db = db
 
-    async def create_document_record(self, module_id: str, filename: str) -> Document:
+    async def create_document_record(self, skill_id: UUID, filename: str) -> Document:
         """Insert a new document row with status=pending and return it."""
         try:
-            module_uuid = uuid.UUID(module_id)
+            skill_id = uuid.UUID(skill_id)
         except ValueError as e:
             raise IngestionError(f"Invalid module ID format: {module_id}") from e
 
         row = await self.db.fetchrow(
             """
-            INSERT INTO documents (module_id, filename, status)
+            INSERT INTO documents (skill_id, filename, status)
             VALUES ($1, $2, 'pending')
-            RETURNING id, module_id, filename, status, created_at, updated_at
+            RETURNING id, skill_id, filename, status, created_at, updated_at
             """,
-            module_uuid,
+            skill_id,
             filename,
         )
         if not row:
@@ -38,23 +39,19 @@ class IngestionService:
 
         return Document(
             id=str(row["id"]),
-            module_id=str(row["module_id"]),
+            skill_id=str(row["skill_id"]),
             filename=row["filename"],
             status=DocumentStatus(row["status"]),
             created_at=row["created_at"],
             updated_at=row["updated_at"],
         )
 
-    async def get_status(self, doc_id: str) -> DocumentStatusResponse:
+    async def get_status(self, doc_id: int) -> DocumentStatusResponse:
         """Fetch the current ingestion status for a document."""
-        try:
-            doc_uuid = uuid.UUID(doc_id)
-        except ValueError as e:
-            raise DocumentNotFoundError(f"Document with ID {doc_id} not found.") from e
 
         row = await self.db.fetchrow(
             "SELECT id, status FROM documents WHERE id = $1",
-            doc_uuid,
+            doc_id,
         )
         if not row:
             raise DocumentNotFoundError(f"Document with ID {doc_id} not found.")
@@ -64,7 +61,7 @@ class IngestionService:
             status=row["status"],
         )
 
-    async def run_pipeline(self, doc_id: str, raw_bytes: bytes) -> None:
+    async def run_pipeline(self, doc_id: int, raw_bytes: bytes) -> None:
         """
         Full ingestion pipeline — runs as a background task.
 
@@ -100,11 +97,7 @@ class IngestionService:
             logger.exception("Ingestion failed for document %s", doc_id)
             raise
 
-    async def _set_status(self, doc_id: str, status: DocumentStatus) -> None:
-        try:
-            doc_uuid = uuid.UUID(doc_id)
-        except ValueError:
-            return
+    async def _set_status(self, doc_id: int, status: DocumentStatus) -> None:
 
         status_str = status.value if hasattr(status, "value") else status
         await self.db.execute(
@@ -114,23 +107,19 @@ class IngestionService:
             WHERE id = $2
             """,
             status_str,
-            doc_uuid,
+            doc_id,
         )
 
     async def _insert_chunks(
         self,
-        doc_id: str,
+        doc_id: int,
         chunks: list[Chunk],
         embeddings: list[list[float]],
     ) -> None:
-        try:
-            doc_uuid = uuid.UUID(doc_id)
-        except ValueError as e:
-            raise DocumentNotFoundError(f"Invalid document ID: {doc_id}") from e
 
         row = await self.db.fetchrow(
             "SELECT module_id FROM documents WHERE id = $1",
-            doc_uuid,
+            doc_id,
         )
         if not row:
             raise DocumentNotFoundError(f"Document with ID {doc_id} not found.")
@@ -140,7 +129,7 @@ class IngestionService:
         for i, (chunk, embedding) in enumerate(zip(chunks, embeddings, strict=True)):
             records.append(
                 (
-                    doc_uuid,
+                    doc_id,
                     module_id,
                     chunk.metadata.chunk_index if chunk.metadata.chunk_index is not None else i,
                     chunk.text,

@@ -18,7 +18,7 @@ class SessionMemory:
     def __init__(self, db: asyncpg.Connection) -> None:
         self.db = db
 
-    async def get_history(self, session_id: str) -> list[dict[str, str]]:
+    async def get_history(self, session_id: int) -> list[dict[str, str]]:
         """
         Return the last SESSION_MEMORY_TURNS messages for a session.
 
@@ -35,7 +35,7 @@ class SessionMemory:
 
     async def save_message(
         self,
-        session_id: str,
+        session_id: int,
         role: str,
         content: str,
         *,
@@ -45,7 +45,7 @@ class SessionMemory:
         model_version: str | None = None,
         prompt_version: str | None = None,
         skill_level_used: str | None = None,
-    ) -> str:
+    ) -> int:
         """
         Persist a message to the messages table and return its id.
 

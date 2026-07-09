@@ -12,7 +12,7 @@ Takes a raw PDF or DOCX file, processes it end-to-end, and stores the resulting 
 
 | Method | Path | Description |
 |--------|------|-------------|
-| `POST` | `/tutor/documents` | Upload a document for a module |
+| `POST` | `/tutor/documents` | Upload a document for a skill |
 | `GET` | `/tutor/documents/{doc_id}/status` | Poll ingestion status |
 
 ## Pipeline steps
@@ -29,7 +29,7 @@ raw bytes
 ## Inputs
 
 - `file`: multipart upload (PDF or DOCX)
-- `module_id`: UUID of the module this document belongs to
+- `skill_id`: UUID of the skill this document belongs to
 
 ## Outputs
 
@@ -40,7 +40,7 @@ raw bytes
 
 - Ingestion runs as a FastAPI `BackgroundTask` — the upload endpoint returns `202 Accepted` immediately.
 - The embedder (`embedder.py`) is the **shared singleton** imported by M3 retrieval. Do not instantiate a second model — it is large (~90 MB) and would double memory usage.
-- `module_id` must be stored on every `document_chunk` row (not just on `documents`) to enable the scoped retrieval query in M3.
+- `skill_id` must be stored on every `document_chunk` row (not just on `documents`) to enable the scoped retrieval query in M3.
 
 ## Env vars
 

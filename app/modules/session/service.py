@@ -6,6 +6,7 @@ Short-circuits to END (with redirect response) if the input guardrail blocks.
 """
 import logging
 from typing import Any, TypedDict
+from uuid import UUID
 
 import asyncpg
 from langgraph.graph import END, StateGraph
@@ -27,9 +28,9 @@ BLOCKED_RESPONSE = (
 
 
 class TutorState(TypedDict):
-    session_id: str
-    employee_id: str
-    module_id: str
+    session_id: int
+    user_id: UUID
+    skill_id: UUID
     query: str
     skill_level: SkillLevel
     history: list[dict[str, str]]
