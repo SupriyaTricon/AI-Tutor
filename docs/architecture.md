@@ -7,7 +7,7 @@ See the full technical specification PDFs for detailed diagrams and rationale.
 The AI Tutor Agent is a FastAPI service with five internal modules wired together via a LangGraph state machine (M5). Every employee query flows through:
 
 1. **Input guardrail (M2)** — blocked queries never reach the DB or LLM.
-2. **Retrieval (M3)** — pgvector HNSW search, always scoped to the employee's module.
+2. **Retrieval (M3)** — pgvector HNSW search, always scoped to the user's skill.
 3. **LLM generation (M4)** — GLM-5.2 via pluggable adapter, prompt includes retrieved chunks and skill level.
 4. **Output guardrail (M2)** — PII screen before response reaches the employee.
 

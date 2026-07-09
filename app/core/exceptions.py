@@ -15,7 +15,7 @@ class SessionNotFoundError(TutorAgentError):
 
 
 class ModuleAccessDeniedError(TutorAgentError):
-    """Raised when an employee tries to access an unassigned module."""
+    """Raised when a user tries to access an unassigned module."""
 
 
 class IngestionError(TutorAgentError):

@@ -1,10 +1,9 @@
 from dataclasses import dataclass
 
-
 @dataclass
 class RetrievedChunk:
-    chunk_id: str
-    doc_id: str
+    chunk_id: int
+    doc_id: int
     section_title: str | None
     page_number: int | None
     chunk_text: str
