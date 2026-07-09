@@ -1,4 +1,5 @@
 from collections.abc import AsyncGenerator
+from app.core.health import router as health_router
 from contextlib import asynccontextmanager
 from typing import AsyncGenerator
 
@@ -30,10 +31,6 @@ app = FastAPI(
 register_exception_handlers(app)
 
 # Mount module routers
+app.include_router(health_router)
 app.include_router(ingestion_router)
 app.include_router(session_router)
-
-
-@app.get("/health", tags=["health"])
-async def health_check() -> dict[str, str]:
-    return {"status": "ok"}
