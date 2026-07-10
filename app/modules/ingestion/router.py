@@ -1,9 +1,7 @@
 import uuid
 from uuid import UUID
 
-from fastapi import APIRouter, BackgroundTasks, Depends, UploadFile
-
-from fastapi import APIRouter, BackgroundTasks, HTTPException, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, UploadFile
 
 from app.core.dependencies import SharedDB, Team3DB
 from app.modules.ingestion.schemas import DocumentStatusResponse, UploadDocumentResponse
@@ -26,24 +24,15 @@ async def upload_document(
     The document is ingested asynchronously. Poll /tutor/documents/{doc_id}/status
     to check progress.
     """
-    # 1. Validate module_id is a UUID
-    try:
-        skill_id = uuid.UUID(skill_id)
-    except ValueError as e:
-        raise HTTPException(
-            status_code=400, detail="Invalid skill_id format. Must be a UUID."
-        ) from e
-
-    # 2. Verify the module exists in the shared DB
-    # TODO: validate from shared db
-    module_row = await shared_db.fetchrow(
-        "SELECT id FROM modules WHERE id = $1",
+    # 1. Verify the skill exists in the shared DB
+    skill_row = await shared_db.fetchrow(
+        "SELECT 1 FROM shared.user_skill_details WHERE skill_id = $1",
         skill_id,
     )
-    if not module_row:
-        raise HTTPException(status_code=400, detail=f"Module {module_id} does not exist.")
+    if not skill_row:
+        raise HTTPException(status_code=400, detail=f"Skill {skill_id} does not exist.")
 
-    # 3. Validate file extension (PDF, DOCX only)
+    # 2. Validate file extension (PDF, DOCX only)
     filename = file.filename or "unnamed"
     if not (filename.lower().endswith(".pdf") or filename.lower().endswith(".docx")):
         raise HTTPException(
@@ -51,7 +40,7 @@ async def upload_document(
         )
 
     svc = IngestionService(db)
-    doc = await svc.create_document_record(module_id, filename)
+    doc = await svc.create_document_record(skill_id, filename)
     raw_bytes = await file.read()
     background_tasks.add_task(svc.run_pipeline, doc.id, raw_bytes)
     return UploadDocumentResponse(doc_id=doc.id)

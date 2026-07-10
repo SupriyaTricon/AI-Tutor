@@ -23,55 +23,77 @@ def upgrade() -> None:
     op.execute("CREATE EXTENSION IF NOT EXISTS \"uuid-ossp\";")
     op.execute("CREATE EXTENSION IF NOT EXISTS vector;")
 
-    # 2. Create documents table
+    # 2. Create skill_contexts table
     op.execute("""
-        CREATE TABLE documents (
-            id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-            module_id UUID NOT NULL,
-            filename VARCHAR(255) NOT NULL,
-            status VARCHAR(50) NOT NULL DEFAULT 'pending',
-            created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
-            updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL
+        CREATE TABLE skill_contexts (
+            id SERIAL PRIMARY KEY,
+            skill_id UUID NOT NULL,
+            user_id UUID NOT NULL,
+            skill_name VARCHAR(255) NOT NULL,
+            target_role VARCHAR(255) NOT NULL,
+            roadmap_id UUID,
+            allowed_topics TEXT[] NOT NULL,
+            courses JSONB NOT NULL DEFAULT '[]'::jsonb,
+            skill_level VARCHAR(50) NOT NULL,
+            synced_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
+            created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL
         );
     """)
 
-    # 3. Create document_chunks table with vector(384) type
+    # 3. Create documents table with serial integer primary key
+    op.execute("""
+        CREATE TABLE documents (
+            id SERIAL PRIMARY KEY,
+            skill_id UUID NOT NULL,
+            title VARCHAR(255) NOT NULL,
+            source VARCHAR(50) NOT NULL DEFAULT 'upload',
+            storage_path VARCHAR(255),
+            status VARCHAR(50) NOT NULL DEFAULT 'pending',
+            page_count INT,
+            created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL
+        );
+    """)
+
+    # 4. Create document_chunks table with integer document_id REFERENCES documents(id)
     op.execute("""
         CREATE TABLE document_chunks (
             id SERIAL PRIMARY KEY,
-            doc_id UUID NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
-            module_id UUID NOT NULL,
+            document_id INT NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+            skill_id UUID NOT NULL,
             chunk_index INT NOT NULL,
             chunk_text TEXT NOT NULL,
             embedding vector(384) NOT NULL,
             page_number INT,
-            section_title VARCHAR(255)
+            section_title VARCHAR(255),
+            created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL
         );
     """)
     
     # Indexes on document_chunks
-    op.execute("CREATE INDEX idx_document_chunks_doc_id ON document_chunks(doc_id);")
-    op.execute("CREATE INDEX idx_document_chunks_module_id ON document_chunks(module_id);")
+    op.execute("CREATE INDEX idx_document_chunks_document_id ON document_chunks(document_id);")
+    op.execute("CREATE INDEX idx_document_chunks_skill_id ON document_chunks(skill_id);")
     op.execute("CREATE INDEX idx_document_chunks_embedding ON document_chunks USING hnsw (embedding vector_cosine_ops);")
 
-    # 4. Create sessions table
+    # 5. Create sessions table with serial id
     op.execute("""
         CREATE TABLE sessions (
-            id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-            employee_id UUID NOT NULL,
-            module_id UUID NOT NULL,
+            id SERIAL PRIMARY KEY,
+            user_id UUID NOT NULL,
+            skill_id UUID NOT NULL,
+            skill_context_id INT NOT NULL REFERENCES skill_contexts(id) ON DELETE CASCADE,
+            document_id INT REFERENCES documents(id) ON DELETE SET NULL,
             status VARCHAR(50) NOT NULL DEFAULT 'active',
             created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
-            closed_at TIMESTAMP WITH TIME ZONE
+            ended_at TIMESTAMP WITH TIME ZONE
         );
     """)
-    op.execute("CREATE UNIQUE INDEX uq_active_session ON sessions (employee_id, module_id) WHERE status = 'active';")
+    op.execute("CREATE UNIQUE INDEX uq_active_session ON sessions (user_id, skill_id) WHERE status = 'active';")
 
-    # 5. Create messages table
+    # 6. Create messages table with serial id and integer session_id
     op.execute("""
         CREATE TABLE messages (
-            id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-            session_id UUID NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+            id SERIAL PRIMARY KEY,
+            session_id INT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
             role VARCHAR(50) NOT NULL,
             content TEXT NOT NULL,
             grounded BOOLEAN NOT NULL DEFAULT TRUE,
@@ -85,29 +107,29 @@ def upgrade() -> None:
     """)
     op.execute("CREATE INDEX idx_messages_session_id ON messages(session_id);")
 
-    # 6. Create feedback table
+    # 7. Create feedback table with serial id and integer message_id
     op.execute("""
         CREATE TABLE feedback (
             id SERIAL PRIMARY KEY,
-            session_id UUID NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
-            message_id UUID NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+            message_id INT NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+            user_id UUID NOT NULL,
             rating VARCHAR(10) NOT NULL,
             comment TEXT,
             created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
-            updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
             CONSTRAINT uq_feedback_message UNIQUE (message_id)
         );
     """)
 
-    # 7. Create guardrail_logs table
+    # 8. Create guardrail_logs table with serial id
     op.execute("""
         CREATE TABLE guardrail_logs (
             id SERIAL PRIMARY KEY,
-            employee_id UUID NOT NULL,
-            module_id UUID NOT NULL,
+            user_id UUID NOT NULL,
+            session_id INT REFERENCES sessions(id) ON DELETE SET NULL,
+            skill_id UUID,
+            check_type VARCHAR(50) NOT NULL,
+            result VARCHAR(50) NOT NULL,
             query_snippet VARCHAR(120) NOT NULL,
-            similarity_score FLOAT NOT NULL,
-            threshold FLOAT NOT NULL,
             created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL
         );
     """)
@@ -120,4 +142,4 @@ def downgrade() -> None:
     op.execute("DROP TABLE IF EXISTS sessions CASCADE;")
     op.execute("DROP TABLE IF EXISTS document_chunks CASCADE;")
     op.execute("DROP TABLE IF EXISTS documents CASCADE;")
-
+    op.execute("DROP TABLE IF EXISTS skill_contexts CASCADE;")

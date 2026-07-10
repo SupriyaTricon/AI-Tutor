@@ -19,44 +19,37 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    # Create modules table
+    # Create shared schema and tables
+    op.execute("CREATE SCHEMA IF NOT EXISTS shared;")
     op.execute("""
-        CREATE TABLE IF NOT EXISTS modules (
-            id UUID PRIMARY KEY,
-            name VARCHAR(255) NOT NULL,
-            description TEXT
+        CREATE TABLE IF NOT EXISTS shared.users (
+            user_id UUID PRIMARY KEY,
+            gmail VARCHAR(255) NOT NULL,
+            user_role VARCHAR(255) NOT NULL,
+            reports_to UUID,
+            created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
+            username VARCHAR(255)
         );
     """)
 
-    # Create employees table
     op.execute("""
-        CREATE TABLE IF NOT EXISTS employees (
-            id UUID PRIMARY KEY,
-            name VARCHAR(255) NOT NULL,
-            email VARCHAR(255) NOT NULL UNIQUE,
-            skill_level VARCHAR(50) NOT NULL DEFAULT 'intermediate'
+        CREATE TABLE IF NOT EXISTS shared.user_skill_details (
+            skill_id UUID NOT NULL,
+            user_id UUID NOT NULL REFERENCES shared.users(user_id) ON DELETE CASCADE,
+            "current_role" VARCHAR(255),
+            targeted_role VARCHAR(255),
+            skills_assessment JSONB NOT NULL DEFAULT '{}'::jsonb,
+            skills_gap_analysis JSONB NOT NULL DEFAULT '{}'::jsonb,
+            role_alignment VARCHAR(255),
+            resume_path VARCHAR(255),
+            is_skill_path_completed VARCHAR(50) NOT NULL DEFAULT 'no',
+            created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
+            PRIMARY KEY (skill_id, user_id)
         );
-    """)
-
-    # Create employee_modules table
-    op.execute("""
-        CREATE TABLE IF NOT EXISTS employee_modules (
-            employee_id UUID REFERENCES employees(id) ON DELETE CASCADE,
-            module_id UUID REFERENCES modules(id) ON DELETE CASCADE,
-            PRIMARY KEY (employee_id, module_id)
-        );
-    """)
-
-    # Seed default mock module
-    op.execute("""
-        INSERT INTO modules (id, name, description)
-        VALUES ('99999999-9999-9999-9999-999999999999', 'Test Module', 'Local testing module')
-        ON CONFLICT (id) DO NOTHING;
     """)
 
 
 def downgrade() -> None:
-    op.execute("DROP TABLE IF EXISTS employee_modules CASCADE;")
-    op.execute("DROP TABLE IF EXISTS employees CASCADE;")
-    op.execute("DROP TABLE IF EXISTS modules CASCADE;")
-
+    op.execute("DROP TABLE IF EXISTS shared.user_skill_details CASCADE;")
+    op.execute("DROP TABLE IF EXISTS shared.users CASCADE;")
+    op.execute("DROP SCHEMA IF EXISTS shared CASCADE;")
