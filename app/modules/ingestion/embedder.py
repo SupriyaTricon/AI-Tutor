@@ -9,13 +9,18 @@ The model is loaded once at module import time and reused across requests.
 It is also imported by M3 retrieval to ensure query and chunk embeddings
 share the same model instance.
 """
+
 import asyncio
 import logging
+from typing import cast
+
+from sentence_transformers import SentenceTransformer
 
 logger = logging.getLogger(__name__)
 
-# TODO: load the model at startup
-# _model = SentenceTransformer("BAAI/bge-small-en-v1.5")
+
+# Load the model once at module import time and reuse it
+_model = SentenceTransformer("BAAI/bge-small-en-v1.5", device="cpu")
 
 
 async def embed_chunks(texts: list[str]) -> list[list[float]]:
@@ -30,9 +35,14 @@ async def embed_chunks(texts: list[str]) -> list[list[float]]:
 
     Returns:
         list of 384-dimensional float vectors
-
-    TODO: call _model.encode() in asyncio.to_thread()
-    TODO: batch_size=32, normalize_embeddings=True
-    TODO: return as list[list[float]]
     """
-    raise NotImplementedError
+    if not texts:
+        return []
+
+    # Run the model encoding in a separate thread to avoid blocking the asyncio event loop
+    embeddings = await asyncio.to_thread(
+        _model.encode, texts, batch_size=32, normalize_embeddings=True, show_progress_bar=False
+    )
+
+    # Convert numpy array to list of lists
+    return cast(list[list[float]], embeddings.tolist())

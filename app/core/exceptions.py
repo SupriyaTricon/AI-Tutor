@@ -52,9 +52,7 @@ def register_exception_handlers(app: FastAPI) -> None:
         return JSONResponse(status_code=403, content={"detail": str(exc)})
 
     @app.exception_handler(LLMError)
-    async def llm_error_handler(
-        request: Request, exc: LLMError
-    ) -> JSONResponse:
+    async def llm_error_handler(request: Request, exc: LLMError) -> JSONResponse:
         return JSONResponse(
             status_code=502,
             content={"detail": "LLM provider error. Please try again."},

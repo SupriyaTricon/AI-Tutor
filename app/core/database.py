@@ -1,5 +1,6 @@
 import logging
-from typing import AsyncGenerator
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 
 import asyncpg
 
@@ -53,6 +54,15 @@ async def get_shared_db() -> AsyncGenerator[asyncpg.Connection, None]:
 
 async def get_team3_db() -> AsyncGenerator[asyncpg.Connection, None]:
     """Yield a connection from the Team 3 (read/write) pool."""
+    if _team3_pool is None:
+        raise RuntimeError("Team 3 DB pool is not initialised")
+    async with _team3_pool.acquire() as conn:
+        yield conn
+
+
+@asynccontextmanager
+async def team3_db_context() -> AsyncGenerator[asyncpg.Connection, None]:
+    """Yield a connection from the Team 3 pool for background tasks."""
     if _team3_pool is None:
         raise RuntimeError("Team 3 DB pool is not initialised")
     async with _team3_pool.acquire() as conn:

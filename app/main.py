@@ -1,3 +1,4 @@
+from collections.abc import AsyncGenerator
 from app.core.health import router as health_router
 from contextlib import asynccontextmanager
 from typing import AsyncGenerator
