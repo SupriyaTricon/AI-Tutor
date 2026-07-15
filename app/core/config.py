@@ -6,10 +6,11 @@ class Settings(BaseSettings):
         env_file=".env",
         env_file_encoding="utf-8",
         case_sensitive=False,
+        extra="ignore",
     )
 
     # Database
-    database_url_shared: str
+    database_url_shared: str = ""
     database_url_team3: str
 
     # LLM — Cohere

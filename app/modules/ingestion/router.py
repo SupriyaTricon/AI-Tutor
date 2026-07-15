@@ -1,7 +1,7 @@
 import logging
 from uuid import UUID
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, UploadFile
+from fastapi import APIRouter, BackgroundTasks, HTTPException, UploadFile
 
 from app.core.dependencies import SharedDB, Team3DB, current_user
 from app.models.shared import User
@@ -30,11 +30,10 @@ async def upload_document(
     same value). The document is ingested asynchronously — poll
     /tutor/documents/{doc_id}/status to check progress.
     """
-    if db is None:
-        raise HTTPException(
-            status_code=503,
-            detail="Document store is not available (DATABASE_URL_TEAM3 not configured).",
-        )
+    # 1. Verify the skill exists in the shared DB
+    skill_exists = await shared_db.verify_skill_exists(skill_id)
+    if not skill_exists:
+        raise HTTPException(status_code=400, detail=f"Skill {skill_id} does not exist.")
 
     # 1. Resolve the skill scope from either query param.
     raw_skill = skill_id if skill_id is not None else module_id

@@ -29,15 +29,19 @@ async def init_pools() -> None:
     else:
         logger.warning("DATABASE_URL_SHARED not set — shared DB pool skipped")
 
-    if settings.database_url_team3:
-        logger.info("Initialising Team 3 database connection pool")
-        _team3_pool = await asyncpg.create_pool(
-            dsn=settings.database_url_team3,
-            min_size=2,
-            max_size=10,
-        )
+    if settings.database_url_shared:
+        try:
+            _shared_pool = await asyncpg.create_pool(
+                dsn=settings.database_url_shared,
+                min_size=2,
+                max_size=10,
+            )
+        except Exception as e:
+            logger.warning("Could not initialize shared DB pool: %s. Assuming HTTP API usage.", e)
     else:
-        logger.warning("DATABASE_URL_TEAM3 not set — team3 DB pool skipped")
+        logger.info(
+            "Shared DB connection DSN not provided. Assuming HTTP API usage for shared data."
+        )
 
     logger.info("Database initialisation complete")
 
@@ -61,10 +65,8 @@ def get_team3_pool() -> asyncpg.Pool | None:
     """
     return _team3_pool
 
-
 async def get_shared_db() -> AsyncGenerator[asyncpg.Connection | None, None]:
-    """Yield a connection from the shared (read-only) pool.
-    Yields None when DATABASE_URL_SHARED is not configured."""
+    """Yield a connection from the shared (read-only) pool or None if not configured."""
     if _shared_pool is None:
         yield None
         return
