@@ -118,14 +118,6 @@ class IngestionService:
             raise DocumentNotFoundError(f"Document with ID {doc_id} not found.")
         skill_id = row["skill_id"]
 
-        # Register pgvector's binary codec so the vector column accepts ndarrays.
-        # (Retrieval also registers this on pooled connections, so we must be
-        # consistent — a string embedding fails once the codec is present.)
-        import numpy as np
-        import pgvector.asyncpg as pv_asyncpg
-
-        await pv_asyncpg.register_vector(self.db)
-
         records = []
         for i, (chunk, embedding) in enumerate(zip(chunks, embeddings, strict=True)):
             records.append(
@@ -134,7 +126,9 @@ class IngestionService:
                     skill_id,
                     chunk.metadata.chunk_index if chunk.metadata.chunk_index is not None else i,
                     chunk.text,
-                    np.array(embedding, dtype=np.float32),
+                    str(
+                        embedding
+                    ),  # Format list of floats as '[x, y, ...]' string for pgvector implicit cast
                     chunk.metadata.page_number,
                     chunk.metadata.section_title,
                 )
