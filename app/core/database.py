@@ -52,6 +52,15 @@ async def close_pools() -> None:
     logger.info("Database connection pools closed")
 
 
+def get_team3_pool() -> asyncpg.Pool | None:
+    """Return the global Team 3 (read/write) connection pool.
+
+    Returns None when the pool is not initialised. Used by M3 retrieval, which
+    runs outside FastAPI's dependency-injection context and needs to acquire a
+    short-lived connection from the pool on demand.
+    """
+    return _team3_pool
+
 async def get_shared_db() -> AsyncGenerator[asyncpg.Connection | None, None]:
     """Yield a connection from the shared (read-only) pool or None if not configured."""
     if _shared_pool is None:

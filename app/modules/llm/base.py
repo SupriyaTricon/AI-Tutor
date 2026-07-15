@@ -15,6 +15,7 @@ class LLMAdapter(Protocol):
     async def generate(
         self,
         messages: list[ChatMessage],
+        prompt_version: str,
         max_tokens: int = 1024,
         temperature: float = 0.2,
     ) -> LLMResponse:
@@ -24,6 +25,7 @@ class LLMAdapter(Protocol):
     async def stream(
         self,
         messages: list[ChatMessage],
+        prompt_version: str,
     ) -> AsyncIterator[str]:
         """Stream a response token by token."""
         ...
