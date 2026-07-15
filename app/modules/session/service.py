@@ -57,7 +57,7 @@ def _get_db(config: RunnableConfig) -> asyncpg.Connection:
 async def _guard_node(state: TutorState, config: RunnableConfig) -> TutorState:
     db = _get_db(config)
     guardrail = InputGuardrail(db)
-    result = await guardrail.check(state["query"], state["skill_id"], state["user_id"])
+    result = await guardrail.check(state["query"], state["skill_id"], state["user_id"], state["session_id"])
     if not result.passed:
         return {
             **state,
