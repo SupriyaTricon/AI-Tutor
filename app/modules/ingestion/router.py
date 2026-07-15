@@ -1,7 +1,6 @@
-import uuid
 from uuid import UUID
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, UploadFile
+from fastapi import APIRouter, BackgroundTasks, HTTPException, UploadFile
 
 from app.core.dependencies import SharedDB, Team3DB
 from app.modules.ingestion.schemas import DocumentStatusResponse, UploadDocumentResponse
@@ -25,11 +24,8 @@ async def upload_document(
     to check progress.
     """
     # 1. Verify the skill exists in the shared DB
-    skill_row = await shared_db.fetchrow(
-        "SELECT 1 FROM shared.user_skill_details WHERE skill_id = $1",
-        skill_id,
-    )
-    if not skill_row:
+    skill_exists = await shared_db.verify_skill_exists(skill_id)
+    if not skill_exists:
         raise HTTPException(status_code=400, detail=f"Skill {skill_id} does not exist.")
 
     # 2. Validate file extension (PDF, DOCX only)

@@ -19,11 +19,19 @@ async def init_pools() -> None:
 
     logger.info("Initialising database connection pools")
 
-    _shared_pool = await asyncpg.create_pool(
-        dsn=settings.database_url_shared,
-        min_size=2,
-        max_size=10,
-    )
+    if settings.database_url_shared:
+        try:
+            _shared_pool = await asyncpg.create_pool(
+                dsn=settings.database_url_shared,
+                min_size=2,
+                max_size=10,
+            )
+        except Exception as e:
+            logger.warning("Could not initialize shared DB pool: %s. Assuming HTTP API usage.", e)
+    else:
+        logger.info(
+            "Shared DB connection DSN not provided. Assuming HTTP API usage for shared data."
+        )
 
     _team3_pool = await asyncpg.create_pool(
         dsn=settings.database_url_team3,
@@ -44,10 +52,11 @@ async def close_pools() -> None:
     logger.info("Database connection pools closed")
 
 
-async def get_shared_db() -> AsyncGenerator[asyncpg.Connection, None]:
-    """Yield a connection from the shared (read-only) pool."""
+async def get_shared_db() -> AsyncGenerator[asyncpg.Connection | None, None]:
+    """Yield a connection from the shared (read-only) pool or None if not configured."""
     if _shared_pool is None:
-        raise RuntimeError("Shared DB pool is not initialised")
+        yield None
+        return
     async with _shared_pool.acquire() as conn:
         yield conn
 

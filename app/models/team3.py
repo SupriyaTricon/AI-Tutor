@@ -107,7 +107,7 @@ class Message:
     session_id: int
     role: MessageRole
     content: str
-    sources: list[dict] = field(default_factory=list)  # [{chunk_id, doc_id, section, page}]
+    sources: list[dict[str, Any]] = field(default_factory=list)  # [{chunk_id, doc_id, section, page}]
     skill_level_used: str | None = None
     grounded: bool = True
     guardrail_passed: bool = True
