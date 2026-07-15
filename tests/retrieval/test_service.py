@@ -2,7 +2,7 @@
 Tests for the RAG retrieval service (M3).
 
 The service searches `document_chunks` via pgvector. These tests mock the
-asyncpg connection to validate the SQL column names, the module_id (skill_id)
+asyncpg connection to validate the SQL column names, the skill_id
 scoping guardrail, and the shape of the returned RetrievedChunk objects.
 """
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -68,7 +68,7 @@ class TestRetrievalPgvector:
              patch(_POOL, return_value=pool), \
              patch(_REGISTER, new=AsyncMock()):
             svc = RetrievalService()
-            results = await svc.retrieve("what is a function", module_id="skill-123", top_k=6)
+            results = await svc.retrieve("what is a function", skill_id="skill-123", top_k=6)
 
         assert len(results) == 6
         assert all(isinstance(c, RetrievedChunk) for c in results)
@@ -81,7 +81,7 @@ class TestRetrievalPgvector:
              patch(_POOL, return_value=pool), \
              patch(_REGISTER, new=AsyncMock()):
             svc = RetrievalService()
-            await svc.retrieve("query", module_id="my-skill-id", top_k=3)
+            await svc.retrieve("query", skill_id="my-skill-id", top_k=3)
 
         call_args = conn.fetch.call_args
         assert call_args.args[2] == "my-skill-id", "skill_id must be $2 in SQL query"
@@ -95,16 +95,16 @@ class TestRetrievalPgvector:
              patch(_POOL, return_value=pool), \
              patch(_REGISTER, new=AsyncMock()):
             svc = RetrievalService()
-            results = await svc.retrieve("query", module_id="skill-x", top_k=1)
+            results = await svc.retrieve("query", skill_id="skill-x", top_k=1)
 
         assert results[0].chunk_id == "doc-uuid-123:5"
         assert results[0].doc_id == "doc-uuid-123"
 
-    async def test_empty_module_id_returns_empty_list(self) -> None:
-        """An empty module_id must short-circuit to [] (no query, no leakage)."""
+    async def test_empty_skill_id_returns_empty_list(self) -> None:
+        """An empty skill_id must short-circuit to [] (no query, no leakage)."""
         with patch(_EMBED, new=AsyncMock(return_value=[_make_embedding()])):
             svc = RetrievalService()
-            results = await svc.retrieve("query", module_id="", top_k=6)
+            results = await svc.retrieve("query", skill_id="", top_k=6)
 
         assert results == []
 
@@ -113,7 +113,7 @@ class TestRetrievalPgvector:
         with patch(_EMBED, new=AsyncMock(return_value=[_make_embedding()])), \
              patch(_POOL, return_value=None):
             svc = RetrievalService()
-            results = await svc.retrieve("query", module_id="skill-x", top_k=6)
+            results = await svc.retrieve("query", skill_id="skill-x", top_k=6)
 
         assert results == []
 

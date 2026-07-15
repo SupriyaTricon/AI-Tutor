@@ -3,9 +3,9 @@ Retrieval router — exposes M3 RAG search as a standalone endpoint.
 
 Useful for:
   • Testing the upload → chunk → embed → retrieve pipeline end-to-end.
-  • Debugging: verify what chunks are stored for a module before the LLM sees them.
+  • Debugging: verify what chunks are stored for a skill before the LLM sees them.
 
-Endpoint: GET /tutor/retrieval/search?query=...&module_id=...&top_k=6
+Endpoint: GET /tutor/retrieval/search?query=...&skill_id=...&top_k=6
 """
 import logging
 
@@ -32,35 +32,35 @@ class RetrievedChunkResponse(BaseModel):
 
 class RetrievalSearchResponse(BaseModel):
     query: str
-    module_id: str
+    skill_id: str
     results: list[RetrievedChunkResponse]
 
 
 @router.get("/search", response_model=RetrievalSearchResponse)
 async def search_chunks(
     query: str = Query(..., description="The question or text to search for"),
-    module_id: str = Query(..., description="Scope retrieval to this module"),
+    skill_id: str = Query(..., description="Scope retrieval to this skill"),
     top_k: int = Query(default=6, ge=1, le=20, description="Number of results to return"),
     user: User = Depends(current_user),
 ) -> RetrievalSearchResponse:
     """
-    Embed a query and return the top-k most similar chunks stored for a module.
+    Embed a query and return the top-k most similar chunks stored for a skill.
 
     Use this to verify the full pipeline:
-    1. Upload a document  → POST /tutor/documents?module_id=<id>
-    2. Search for content → GET  /tutor/retrieval/search?query=<your question>&module_id=<id>
+    1. Upload a document  → POST /tutor/documents?skill_id=<id>
+    2. Search for content → GET  /tutor/retrieval/search?query=<your question>&skill_id=<id>
     """
     svc = RetrievalService()
-    chunks = await svc.retrieve(query, module_id, top_k=top_k)
+    chunks = await svc.retrieve(query, skill_id, top_k=top_k)
 
     logger.info(
-        "Retrieval search: user=%s module=%s query_len=%d results=%d",
-        user.user_id, module_id, len(query), len(chunks),
+        "Retrieval search: user=%s skill=%s query_len=%d results=%d",
+        user.user_id, skill_id, len(query), len(chunks),
     )
 
     return RetrievalSearchResponse(
         query=query,
-        module_id=module_id,
+        skill_id=skill_id,
         results=[
             RetrievedChunkResponse(
                 chunk_id=c.chunk_id,
