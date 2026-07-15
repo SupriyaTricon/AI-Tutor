@@ -1,14 +1,19 @@
 """Tests for the LLM adapter factory and prompt builder (M4)."""
+from unittest.mock import patch
+
 import pytest
 
+from app.modules.llm.cohere_adapter import CohereAdapter
 from app.modules.llm.factory import get_llm
-from app.modules.llm.glm_adapter import GLMAdapter
 
 
 class TestFactory:
-    def test_glm_provider_returns_glm_adapter(self) -> None:
-        adapter = get_llm()
-        assert isinstance(adapter, GLMAdapter)
+    def test_cohere_provider_returns_cohere_adapter(self) -> None:
+        # Pin the provider so the test does not depend on the ambient .env value.
+        with patch("app.modules.llm.factory.settings.llm_provider", "cohere"), \
+             patch("app.modules.llm.factory.settings.cohere_api_key", "test-key"):
+            adapter = get_llm()
+        assert isinstance(adapter, CohereAdapter)
 
     def test_unknown_provider_raises_value_error(self) -> None:
         pytest.skip("Not yet implemented — requires settings override in test")

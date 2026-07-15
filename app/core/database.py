@@ -14,24 +14,32 @@ _team3_pool: asyncpg.Pool | None = None
 
 
 async def init_pools() -> None:
-    """Create asyncpg connection pools. Called on app startup."""
+    """Create asyncpg connection pools. Called on app startup.
+    Pools are skipped if the corresponding DATABASE_URL is not configured.
+    """
     global _shared_pool, _team3_pool
 
-    logger.info("Initialising database connection pools")
+    if settings.database_url_shared:
+        logger.info("Initialising shared database connection pool")
+        _shared_pool = await asyncpg.create_pool(
+            dsn=settings.database_url_shared,
+            min_size=2,
+            max_size=10,
+        )
+    else:
+        logger.warning("DATABASE_URL_SHARED not set — shared DB pool skipped")
 
-    _shared_pool = await asyncpg.create_pool(
-        dsn=settings.database_url_shared,
-        min_size=2,
-        max_size=10,
-    )
+    if settings.database_url_team3:
+        logger.info("Initialising Team 3 database connection pool")
+        _team3_pool = await asyncpg.create_pool(
+            dsn=settings.database_url_team3,
+            min_size=2,
+            max_size=10,
+        )
+    else:
+        logger.warning("DATABASE_URL_TEAM3 not set — team3 DB pool skipped")
 
-    _team3_pool = await asyncpg.create_pool(
-        dsn=settings.database_url_team3,
-        min_size=2,
-        max_size=10,
-    )
-
-    logger.info("Database connection pools ready")
+    logger.info("Database initialisation complete")
 
 
 async def close_pools() -> None:
@@ -44,18 +52,32 @@ async def close_pools() -> None:
     logger.info("Database connection pools closed")
 
 
-async def get_shared_db() -> AsyncGenerator[asyncpg.Connection, None]:
-    """Yield a connection from the shared (read-only) pool."""
+def get_team3_pool() -> asyncpg.Pool | None:
+    """Return the global Team 3 (read/write) connection pool.
+
+    Returns None when DATABASE_URL_TEAM3 is not configured. Used by services
+    (e.g. M3 retrieval) that run outside FastAPI's dependency-injection context
+    and need to acquire a short-lived connection on demand.
+    """
+    return _team3_pool
+
+
+async def get_shared_db() -> AsyncGenerator[asyncpg.Connection | None, None]:
+    """Yield a connection from the shared (read-only) pool.
+    Yields None when DATABASE_URL_SHARED is not configured."""
     if _shared_pool is None:
-        raise RuntimeError("Shared DB pool is not initialised")
+        yield None
+        return
     async with _shared_pool.acquire() as conn:
         yield conn
 
 
-async def get_team3_db() -> AsyncGenerator[asyncpg.Connection, None]:
-    """Yield a connection from the Team 3 (read/write) pool."""
+async def get_team3_db() -> AsyncGenerator[asyncpg.Connection | None, None]:
+    """Yield a connection from the Team 3 (read/write) pool.
+    Yields None when DATABASE_URL_TEAM3 is not configured."""
     if _team3_pool is None:
-        raise RuntimeError("Team 3 DB pool is not initialised")
+        yield None
+        return
     async with _team3_pool.acquire() as conn:
         yield conn
 

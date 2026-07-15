@@ -1,23 +1,29 @@
 """
 LLM adapter factory — returns the correct adapter based on config.
 
-To add a new provider:
-    1. Create a new adapter file (e.g. openai_adapter.py) implementing LLMAdapter
+Cohere is the only supported provider. To add another:
+    1. Create a new adapter file implementing LLMAdapter
     2. Add it to _PROVIDERS below
     3. Set LLM_PROVIDER=<key> in .env
-    No other files need to change.
 """
 import logging
 
 from app.core.config import settings
 from app.modules.llm.base import LLMAdapter
-from app.modules.llm.glm_adapter import GLMAdapter
+from app.modules.llm.cohere_adapter import CohereAdapter
 
 logger = logging.getLogger(__name__)
 
 _PROVIDERS: dict[str, type[LLMAdapter]] = {
-    "glm": GLMAdapter,  # type: ignore[type-abstract]
+    "cohere": CohereAdapter,  # type: ignore[type-abstract]
 }
+
+
+def llm_configured() -> bool:
+    """Return True if the configured provider has the credentials it needs."""
+    if settings.llm_provider == "cohere":
+        return bool(settings.cohere_api_key)
+    return False
 
 
 def get_llm() -> LLMAdapter:
@@ -29,5 +35,5 @@ def get_llm() -> LLMAdapter:
             f"Unknown LLM provider: '{provider}'. "
             f"Available: {list(_PROVIDERS.keys())}"
         )
-    logger.info("Using LLM provider: %s (model: %s)", provider, settings.llm_model)
+    logger.info("Using LLM provider: %s (model: %s)", provider, settings.cohere_model)
     return cls()

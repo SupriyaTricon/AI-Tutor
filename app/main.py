@@ -1,14 +1,16 @@
 from collections.abc import AsyncGenerator
-from app.core.health import router as health_router
 from contextlib import asynccontextmanager
-from typing import AsyncGenerator
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
+from app.core.config import settings
 from app.core.database import close_pools, init_pools
 from app.core.exceptions import register_exception_handlers
+from app.core.health import router as health_router
 from app.core.logging import setup_logging
 from app.modules.ingestion.router import router as ingestion_router
+from app.modules.retrieval.router import router as retrieval_router
 from app.modules.session.router import router as session_router
 
 
@@ -30,7 +32,17 @@ app = FastAPI(
 
 register_exception_handlers(app)
 
+# Allow the frontend (levelup-skill-profiler) to call the API from the browser
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origins_list,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 # Mount module routers
 app.include_router(health_router)
 app.include_router(ingestion_router)
+app.include_router(retrieval_router)
 app.include_router(session_router)
