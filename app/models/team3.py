@@ -74,6 +74,7 @@ class Document:
     status: DocumentStatus
     page_count: int | None
     created_at: datetime
+    uploaded_by: UUID | None = None   # author — stored for admin audit, never surfaced in API responses
 
 
 @dataclass

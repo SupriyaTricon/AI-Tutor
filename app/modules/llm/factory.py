@@ -20,6 +20,11 @@ _PROVIDERS: dict[str, type[LLMAdapter]] = {
 }
 
 
+def llm_configured() -> bool:
+    """Return True if the configured provider has the credentials it needs."""
+    return bool(settings.llm_api_key)
+
+
 def get_llm() -> LLMAdapter:
     """Return an LLM adapter instance for the configured provider."""
     provider = settings.llm_provider
