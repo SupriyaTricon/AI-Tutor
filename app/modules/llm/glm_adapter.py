@@ -23,7 +23,7 @@ class GLMAdapter:
             timeout=60.0,
         )
 
-    @retry(stop=stop_after_attempt(3), wait=wait_exponential(min=1, max=8))
+    @retry(stop=stop_after_attempt(3), wait=wait_exponential(min=1, max=8), reraise=True)
     async def generate(
         self,
         messages: list[ChatMessage],

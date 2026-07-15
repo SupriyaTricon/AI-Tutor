@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock, patch
 
 import httpx
 import pytest
+from tenacity import stop_after_attempt
 
 from app.modules.llm.glm_adapter import GLMAdapter
 from app.modules.llm.schemas import ChatMessage, LLMResponse
@@ -85,9 +86,9 @@ class TestGenerate:
         with patch.object(adapter._client, "post", new_callable=AsyncMock) as mock_post:
             mock_post.return_value = mock_response
             with pytest.raises(RuntimeError, match="LLM provider error"):
-                await adapter.generate.retry.call(
-                    adapter, messages, prompt_version="v1.0"
-                )
+                await adapter.generate.retry_with(
+                    stop=stop_after_attempt(1)
+                )(adapter, messages, prompt_version="v1.0")
 
     @pytest.mark.asyncio
     async def test_generate_raises_on_timeout(
@@ -96,9 +97,9 @@ class TestGenerate:
         with patch.object(adapter._client, "post", new_callable=AsyncMock) as mock_post:
             mock_post.side_effect = httpx.TimeoutException("timed out")
             with pytest.raises(RuntimeError, match="LLM request timed out"):
-                await adapter.generate.retry.call(
-                    adapter, messages, prompt_version="v1.0"
-                )
+                await adapter.generate.retry_with(
+                    stop=stop_after_attempt(1)
+                )(adapter, messages, prompt_version="v1.0")
 
     @pytest.mark.asyncio
     async def test_generate_sends_correct_payload(
