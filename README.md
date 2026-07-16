@@ -159,6 +159,7 @@ All variables are documented in [`.env.example`](.env.example). Required variabl
 | `GUARDRAIL_THRESHOLD` | Cosine similarity cutoff for topic check (default `0.35`) |
 | `TEAM2_API_BASE_URL` / `TEAM2_API_TOKEN` / `TEAM2_API_TIMEOUT_SECONDS` | Team 2 roadmap API — falls back to dummy roadmap data if unreachable |
 | `TEAM4_API_BASE_URL` / `TEAM4_API_TIMEOUT_SECONDS` | Team 4 eligibility API — best-effort push, never blocks the caller on failure |
+| `HOST` / `PORT` | Address the API server binds to (default `0.0.0.0` / `8000`) — used by `make run` |
 
 ---
 

@@ -48,3 +48,9 @@ app.include_router(ingestion_router)
 app.include_router(retrieval_router)
 app.include_router(session_router)
 app.include_router(analytics_router)
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run("app.main:app", host=settings.host, port=settings.port, reload=True)
