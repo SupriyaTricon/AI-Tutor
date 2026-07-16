@@ -9,6 +9,7 @@ from app.core.database import close_pools, init_pools
 from app.core.exceptions import register_exception_handlers
 from app.core.health import router as health_router
 from app.core.logging import setup_logging
+from app.modules.analytics.router import router as analytics_router
 from app.modules.ingestion.router import router as ingestion_router
 from app.modules.retrieval.router import router as retrieval_router
 from app.modules.session.router import router as session_router
@@ -46,3 +47,4 @@ app.include_router(health_router)
 app.include_router(ingestion_router)
 app.include_router(retrieval_router)
 app.include_router(session_router)
+app.include_router(analytics_router)

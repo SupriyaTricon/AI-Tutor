@@ -1,14 +1,32 @@
+from datetime import datetime
+from uuid import UUID
+
 from pydantic import BaseModel, Field
 
 
 class UploadDocumentResponse(BaseModel):
-    doc_id: int
+    document_id: str
+    skill_id: UUID
+    title: str
     status: str = "indexing"
 
 
 class DocumentStatusResponse(BaseModel):
-    doc_id: int
+    document_id: str
     status: str  # pending | indexing | ready | failed
+    chunk_count: int = 0
+
+
+class DocumentSummary(BaseModel):
+    document_id: str
+    title: str
+    status: str
+    page_count: int | None = None
+    created_at: datetime
+
+
+class ListDocumentsResponse(BaseModel):
+    documents: list[DocumentSummary]
 
 
 class ChunkMetadata(BaseModel):

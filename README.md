@@ -34,7 +34,7 @@ Scope guardrail (M2) ──► blocked → polite redirect + log
 Retrieval (M3) ──► pgvector similarity search (skill-scoped)
       │
       ▼
-LLM generation (M4) ──► GLM-5.2 via pluggable adapter
+LLM generation (M4) ──► any OpenAI-compatible provider (GLM/Z.ai default)
       │
       ▼
 Output guardrail (M2) ──► PII / drift check
@@ -54,7 +54,7 @@ Full technical specs are in [`docs/architecture.md`](docs/architecture.md).
 | M1 — Ingestion pipeline | `app/modules/ingestion/` | Engineer 1 | Parse → chunk → embed → store in pgvector |
 | M2 — Scope guardrail | `app/modules/guardrail/` | Engineer 2 | Input topic check + output PII screen |
 | M3 — RAG retrieval | `app/modules/retrieval/` | Engineer 3 | pgvector HNSW similarity search |
-| M4 — LLM adapter | `app/modules/llm/` | Engineer 4 | Pluggable LLM interface, GLM-5.2 default |
+| M4 — LLM adapter | `app/modules/llm/` | Engineer 4 | Generic OpenAI-compatible adapter, GLM-5.2/Z.ai default |
 | M5 — Session & API | `app/modules/session/` | Engineer 5 | LangGraph orchestration, all /tutor/* endpoints |
 
 Each module has its own `README.md` with contract details, inputs/outputs, and module-specific env vars.
@@ -72,7 +72,7 @@ Each module has its own `README.md` with contract details, inputs/outputs, and m
 | Migrations | Alembic |
 | Orchestration | LangGraph |
 | Embedding model | BAAI/bge-small-en-v1.5 (384 dims) |
-| LLM | GLM-5.2 via Z.ai (pluggable) |
+| LLM | Any OpenAI-compatible provider — GLM-5.2 via Z.ai by default (Cohere, OpenAI, Groq, etc. also supported) |
 | Package manager | uv |
 | Linter/formatter | Ruff |
 | Type checker | Mypy |
@@ -150,11 +150,15 @@ All variables are documented in [`.env.example`](.env.example). Required variabl
 |----------|-------------|
 | `DATABASE_URL_SHARED` | Read-only DSN for the central shared DB |
 | `DATABASE_URL_TEAM3` | Read/write DSN for the tutor_agent Supabase DB |
-| `LLM_PROVIDER` | LLM provider to use — `glm` (default) |
-| `LLM_BASE_URL` | Z.ai (or other provider) base URL |
-| `LLM_API_KEY` | API key for the LLM provider |
-| `LLM_MODEL` | Model name — `glm-5.2` |
+| `LLM_PROVIDER` | LLM provider — any OpenAI-wire-compatible alias (`glm`, `cohere`, `openai`, `groq`, `together`, `fireworks`, `deepseek`, `mistral`, `openrouter`, `perplexity`, `ollama`, `vllm`); see `app/modules/llm/factory.py` |
+| `LLM_BASE_URL` | Base URL for the configured provider's OpenAI-compatible endpoint |
+| `LLM_API_KEY` | API key for the configured provider |
+| `LLM_MODEL` | Model name for the configured provider |
+| `LLM_MAX_TOKENS` | Completion token budget (default `4096`) — reasoning-capable models spend part of this on internal chain-of-thought before the visible answer, so too low a value causes frequent truncation |
+| `SESSION_MEMORY_TURNS` | Max prior turns fetched into the LLM prompt (default `10`; further capped by `HISTORY_CHAR_BUDGET` in `session/memory.py`) |
 | `GUARDRAIL_THRESHOLD` | Cosine similarity cutoff for topic check (default `0.35`) |
+| `TEAM2_API_BASE_URL` / `TEAM2_API_TOKEN` / `TEAM2_API_TIMEOUT_SECONDS` | Team 2 roadmap API — falls back to dummy roadmap data if unreachable |
+| `TEAM4_API_BASE_URL` / `TEAM4_API_TIMEOUT_SECONDS` | Team 4 eligibility API — best-effort push, never blocks the caller on failure |
 
 ---
 

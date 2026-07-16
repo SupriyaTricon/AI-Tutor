@@ -62,6 +62,7 @@ class SkillContext:
     skill_level: str
     synced_at: datetime
     created_at: datetime
+    roadmap_summary: str | None = None
 
 
 @dataclass
@@ -74,6 +75,7 @@ class Document:
     status: DocumentStatus
     page_count: int | None
     created_at: datetime
+    uploaded_by: UUID | None = None
 
 
 @dataclass
@@ -107,7 +109,8 @@ class Message:
     session_id: int
     role: MessageRole
     content: str
-    sources: list[dict[str, Any]] = field(default_factory=list)  # [{chunk_id, doc_id, section, page}]
+    # [{chunk_id, doc_id, section, page}]
+    sources: list[dict[str, Any]] = field(default_factory=list)
     skill_level_used: str | None = None
     grounded: bool = True
     guardrail_passed: bool = True

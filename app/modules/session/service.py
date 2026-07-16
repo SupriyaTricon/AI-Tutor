@@ -17,7 +17,12 @@ from app.models.shared import SkillLevel
 from app.modules.guardrail.input_guard import InputGuardrail
 from app.modules.guardrail.output_guard import OutputGuardrail
 from app.modules.llm.factory import get_llm
-from app.modules.llm.prompt_builder import build_messages
+from app.modules.llm.prompt_builder import (
+    GENERAL_KNOWLEDGE_DISCLAIMER,
+    PROMPT_VERSION,
+    RoadmapContext,
+    build_messages,
+)
 from app.modules.retrieval.schemas import RetrievedChunk
 from app.modules.retrieval.service import RetrievalService
 
@@ -42,6 +47,11 @@ class TutorState(TypedDict):
     grounded: bool
     model_version: str
     prompt_version: str
+    blocked_reason: str | None
+    skill_name: str
+    target_role: str | None
+    roadmap_summary: str | None
+    allowed_topics: list[str]
 
 
 def _get_db(config: RunnableConfig) -> asyncpg.Connection:
@@ -57,7 +67,9 @@ def _get_db(config: RunnableConfig) -> asyncpg.Connection:
 async def _guard_node(state: TutorState, config: RunnableConfig) -> TutorState:
     db = _get_db(config)
     guardrail = InputGuardrail(db)
-    result = await guardrail.check(state["query"], state["skill_id"], state["user_id"], state["session_id"])
+    result = await guardrail.check(
+        state["query"], state["skill_id"], state["user_id"], state["session_id"]
+    )
     if not result.passed:
         return {
             **state,
@@ -65,27 +77,51 @@ async def _guard_node(state: TutorState, config: RunnableConfig) -> TutorState:
             "response": BLOCKED_RESPONSE,
             "grounded": False,
             "chunks": [],
+            "blocked_reason": result.reason or "Query outside skill scope",
         }
-    return {**state, "guardrail_passed": True}
+    return {**state, "guardrail_passed": True, "blocked_reason": None}
 
 
 async def _retrieve_node(state: TutorState, config: RunnableConfig) -> TutorState:
     db = _get_db(config)
     retrieval = RetrievalService(db)
-    chunks = await retrieval.retrieve(state["query"], state["skill_id"])
+    chunks = await retrieval.retrieve(state["query"], str(state["skill_id"]))
     return {**state, "chunks": chunks}
 
 
 async def _generate_node(state: TutorState, config: RunnableConfig) -> TutorState:
+    roadmap = RoadmapContext(
+        skill_name=state["skill_name"],
+        target_role=state["target_role"],
+        summary=state["roadmap_summary"],
+        topics=state["allowed_topics"],
+    )
     messages = build_messages(
-        state["query"], state["history"], state["chunks"], state["skill_level"]
+        state["query"], state["history"], state["chunks"], state["skill_level"], roadmap
     )
     llm = get_llm()
-    llm_response = await llm.generate(messages, max_tokens=settings.llm_max_tokens)
+    llm_response = await llm.generate(
+        messages, prompt_version=PROMPT_VERSION, max_tokens=settings.llm_max_tokens
+    )
 
     output_guard = OutputGuardrail()
     guard_result = output_guard.check(llm_response.content, state["skill_id"])
-    response_text = llm_response.content if guard_result.passed else BLOCKED_RESPONSE
+
+    if not guard_result.passed:
+        response_text = BLOCKED_RESPONSE
+    elif not state["chunks"]:
+        # No material was retrieved — the LLM answered from general knowledge.
+        # Append the disclaimer deterministically rather than trusting the
+        # model to always follow the system prompt's instruction to do so.
+        # The model can see its own prior disclaimer in conversation history
+        # and imitate/echo it verbatim in a later turn — guard against
+        # appending a second copy on top when that happens.
+        if llm_response.content.rstrip().endswith(GENERAL_KNOWLEDGE_DISCLAIMER.strip()):
+            response_text = llm_response.content
+        else:
+            response_text = llm_response.content + GENERAL_KNOWLEDGE_DISCLAIMER
+    else:
+        response_text = llm_response.content
 
     return {
         **state,
