@@ -9,15 +9,17 @@ from typing import Any, TypedDict
 from uuid import UUID
 
 import asyncpg
+from langchain_core.runnables import RunnableConfig
 from langgraph.graph import END, StateGraph
 
+from app.core.config import settings
 from app.models.shared import SkillLevel
 from app.modules.guardrail.input_guard import InputGuardrail
 from app.modules.guardrail.output_guard import OutputGuardrail
 from app.modules.llm.factory import get_llm
 from app.modules.llm.prompt_builder import build_messages
+from app.modules.retrieval.schemas import RetrievedChunk
 from app.modules.retrieval.service import RetrievalService
-from app.modules.session.memory import SessionMemory
 
 logger = logging.getLogger(__name__)
 
@@ -35,23 +37,63 @@ class TutorState(TypedDict):
     skill_level: SkillLevel
     history: list[dict[str, str]]
     guardrail_passed: bool
-    chunks: list[Any]
+    chunks: list[RetrievedChunk]
     response: str
     grounded: bool
+    model_version: str
+    prompt_version: str
 
 
-async def _guard_node(state: TutorState) -> TutorState:
-    # TODO: inject db connection — needs to be passed via state or config
-    raise NotImplementedError
+def _get_db(config: RunnableConfig) -> asyncpg.Connection:
+    """Pull the per-request db connection out of the graph's runtime config."""
+    db = config.get("configurable", {}).get("db")
+    if db is None:
+        raise RuntimeError(
+            "tutor_graph invoked without a db connection in config['configurable']['db']"
+        )
+    return db  # type: ignore[no-any-return]
 
 
-async def _retrieve_node(state: TutorState) -> TutorState:
-    # TODO: inject db connection
-    raise NotImplementedError
+async def _guard_node(state: TutorState, config: RunnableConfig) -> TutorState:
+    db = _get_db(config)
+    guardrail = InputGuardrail(db)
+    result = await guardrail.check(state["query"], state["skill_id"], state["user_id"], state["session_id"])
+    if not result.passed:
+        return {
+            **state,
+            "guardrail_passed": False,
+            "response": BLOCKED_RESPONSE,
+            "grounded": False,
+            "chunks": [],
+        }
+    return {**state, "guardrail_passed": True}
 
 
-async def _generate_node(state: TutorState) -> TutorState:
-    raise NotImplementedError
+async def _retrieve_node(state: TutorState, config: RunnableConfig) -> TutorState:
+    db = _get_db(config)
+    retrieval = RetrievalService(db)
+    chunks = await retrieval.retrieve(state["query"], state["skill_id"])
+    return {**state, "chunks": chunks}
+
+
+async def _generate_node(state: TutorState, config: RunnableConfig) -> TutorState:
+    messages = build_messages(
+        state["query"], state["history"], state["chunks"], state["skill_level"]
+    )
+    llm = get_llm()
+    llm_response = await llm.generate(messages, max_tokens=settings.llm_max_tokens)
+
+    output_guard = OutputGuardrail()
+    guard_result = output_guard.check(llm_response.content, state["skill_id"])
+    response_text = llm_response.content if guard_result.passed else BLOCKED_RESPONSE
+
+    return {
+        **state,
+        "response": response_text,
+        "grounded": bool(state["chunks"]) and guard_result.passed,
+        "model_version": llm_response.model,
+        "prompt_version": llm_response.prompt_version,
+    }
 
 
 def _route_after_guard(state: TutorState) -> str:

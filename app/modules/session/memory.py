@@ -5,6 +5,7 @@ Redis was considered but dropped for the MVP. The last N turns are fetched
 from the messages table on each request. This is sufficient at MVP scale.
 Re-evaluate if per-message latency becomes a concern at higher user volume.
 """
+import json
 import logging
 
 import asyncpg
@@ -24,14 +25,19 @@ class SessionMemory:
 
         Returns a list of {"role": str, "content": str} dicts,
         oldest first, ready to pass directly to prompt_builder.
-
-        TODO: SELECT role, content FROM messages
-              WHERE session_id = $1
-              ORDER BY created_at DESC
-              LIMIT $2
-              then reverse to chronological order
         """
-        raise NotImplementedError
+        rows = await self.db.fetch(
+            """
+            SELECT role, content
+            FROM messages
+            WHERE session_id = $1
+            ORDER BY created_at DESC
+            LIMIT $2
+            """,
+            session_id,
+            settings.session_memory_turns,
+        )
+        return [{"role": row["role"], "content": row["content"]} for row in reversed(rows)]
 
     async def save_message(
         self,
@@ -46,9 +52,26 @@ class SessionMemory:
         prompt_version: str | None = None,
         skill_level_used: str | None = None,
     ) -> int:
-        """
-        Persist a message to the messages table and return its id.
-
-        TODO: INSERT INTO messages (...) VALUES (...) RETURNING id
-        """
-        raise NotImplementedError
+        """Persist a message to the messages table and return its id."""
+        row = await self.db.fetchrow(
+            """
+            INSERT INTO messages (
+                session_id, role, content, grounded, guardrail_passed,
+                sources, model_version, prompt_version, skill_level_used
+            )
+            VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9)
+            RETURNING id
+            """,
+            session_id,
+            role,
+            content,
+            grounded,
+            guardrail_passed,
+            json.dumps(sources) if sources is not None else None,
+            model_version,
+            prompt_version,
+            skill_level_used,
+        )
+        if not row:
+            raise RuntimeError(f"Failed to insert message for session {session_id}.")
+        return int(row["id"])
