@@ -696,13 +696,13 @@ async def complete_roadmap(
     topics = list(dict.fromkeys([*allowed_topics, *learned_topics])) or [skill_name]
 
     user_details = await shared_db.get_user_details(body.user_id)
-    employee_name = None
+    user_name = None
     if user_details:
-        employee_name = user_details.get("username") or user_details.get("gmail")
+        user_name = user_details.get("username") or user_details.get("gmail")
 
     payload = EligibilityRequest(
-        employee_id=str(body.user_id),
-        employee_name=employee_name,
+        user_id=str(body.user_id),
+        user_name=user_name,
         course_id=str(context_row["roadmap_id"] or skill_id),
         course_name=skill_name,
         module_id=None,

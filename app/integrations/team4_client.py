@@ -19,8 +19,8 @@ logger = logging.getLogger(__name__)
 
 
 class EligibilityRequest(BaseModel):
-    employee_id: str
-    employee_name: str | None = None
+    user_id: str
+    user_name: str | None = None
     course_id: str
     course_name: str
     module_id: str | None = None
@@ -44,8 +44,8 @@ async def push_eligibility(payload: EligibilityRequest) -> bool:
             return True
     except httpx.HTTPError as exc:
         logger.warning(
-            "Team 4 eligibility push failed for employee_id=%s course_id=%s (%s)",
-            payload.employee_id,
+            "Team 4 eligibility push failed for user_id=%s course_id=%s (%s)",
+            payload.user_id,
             payload.course_id,
             exc,
         )

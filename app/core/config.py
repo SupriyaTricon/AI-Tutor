@@ -56,6 +56,8 @@ class Settings(BaseSettings):
     # App
     log_level: str = "INFO"
     environment: str = "development"
+    host: str = "0.0.0.0"
+    port: int = 8000
 
     # CORS — comma-separated list of allowed frontend origins
     cors_origins: str = "http://localhost:5173"
