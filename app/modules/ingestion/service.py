@@ -4,11 +4,16 @@ from uuid import UUID
 import asyncpg
 
 from app.core.exceptions import DocumentNotFoundError, IngestionError
-from app.models.team3 import Document, DocumentStatus, DocumentSource
+from app.models.team3 import Document, DocumentSource, DocumentStatus
 from app.modules.ingestion.chunker import chunk_text
 from app.modules.ingestion.embedder import embed_chunks
 from app.modules.ingestion.parser import parse_document
-from app.modules.ingestion.schemas import Chunk, DocumentStatusResponse
+from app.modules.ingestion.schemas import (
+    Chunk,
+    DocumentStatusResponse,
+    DocumentSummary,
+    ListDocumentsResponse,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -17,16 +22,21 @@ class IngestionService:
     def __init__(self, db: asyncpg.Connection) -> None:
         self.db = db
 
-    async def create_document_record(self, skill_id: UUID, filename: str) -> Document:
+    async def create_document_record(
+        self, skill_id: UUID, filename: str, uploaded_by: UUID
+    ) -> Document:
         """Insert a new document row with status=pending and return it."""
         row = await self.db.fetchrow(
             """
-            INSERT INTO documents (skill_id, title, source, status)
-            VALUES ($1, $2, 'upload', 'pending')
-            RETURNING id, skill_id, title, source, storage_path, status, page_count, created_at
+            INSERT INTO documents (skill_id, title, source, status, uploaded_by)
+            VALUES ($1, $2, 'upload', 'pending', $3)
+            RETURNING
+                id, skill_id, title, source, storage_path, status, page_count, created_at,
+                uploaded_by
             """,
             skill_id,
             filename,
+            uploaded_by,
         )
         if not row:
             raise IngestionError("Failed to create document record in database.")
@@ -40,6 +50,27 @@ class IngestionService:
             status=DocumentStatus(row["status"]),
             page_count=row["page_count"],
             created_at=row["created_at"],
+            uploaded_by=row["uploaded_by"],
+        )
+
+    async def list_documents(self, skill_id: UUID) -> ListDocumentsResponse:
+        """List all documents ingested for a skill."""
+        rows = await self.db.fetch(
+            "SELECT id, title, status, page_count, created_at FROM documents "
+            "WHERE skill_id = $1 ORDER BY created_at DESC",
+            skill_id,
+        )
+        return ListDocumentsResponse(
+            documents=[
+                DocumentSummary(
+                    document_id=str(r["id"]),
+                    title=r["title"],
+                    status=r["status"],
+                    page_count=r["page_count"],
+                    created_at=r["created_at"],
+                )
+                for r in rows
+            ]
         )
 
     async def get_status(self, doc_id: int) -> DocumentStatusResponse:
@@ -51,9 +82,14 @@ class IngestionService:
         if not row:
             raise DocumentNotFoundError(f"Document with ID {doc_id} not found.")
 
+        chunk_count = await self.db.fetchval(
+            "SELECT COUNT(*) FROM document_chunks WHERE document_id = $1", doc_id
+        )
+
         return DocumentStatusResponse(
-            doc_id=row["id"],
+            document_id=str(row["id"]),
             status=row["status"],
+            chunk_count=chunk_count or 0,
         )
 
     async def run_pipeline(self, doc_id: int, raw_bytes: bytes) -> None:

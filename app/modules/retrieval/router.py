@@ -8,12 +8,11 @@ Useful for:
 Endpoint: GET /tutor/retrieval/search?query=...&skill_id=...&top_k=6
 """
 import logging
+from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Query
 from pydantic import BaseModel
 
-from app.core.dependencies import current_user
-from app.models.shared import User
 from app.modules.retrieval.service import RetrievalService
 
 logger = logging.getLogger(__name__)
@@ -41,13 +40,14 @@ async def search_chunks(
     query: str = Query(..., description="The question or text to search for"),
     skill_id: str = Query(..., description="Scope retrieval to this skill"),
     top_k: int = Query(default=6, ge=1, le=20, description="Number of results to return"),
-    user: User = Depends(current_user),
+    user_id: UUID | None = Query(default=None, description="Caller's user_id, for logging only"),
 ) -> RetrievalSearchResponse:
     """
     Embed a query and return the top-k most similar chunks stored for a skill.
 
-    Use this to verify the full pipeline:
-    1. Upload a document  → POST /tutor/documents?skill_id=<id>
+    Debug/internal endpoint — not part of the UI contract. Use this to verify
+    the full pipeline:
+    1. Upload a document  → POST /tutor/documents
     2. Search for content → GET  /tutor/retrieval/search?query=<your question>&skill_id=<id>
     """
     svc = RetrievalService()
@@ -55,7 +55,7 @@ async def search_chunks(
 
     logger.info(
         "Retrieval search: user=%s skill=%s query_len=%d results=%d",
-        user.user_id, skill_id, len(query), len(chunks),
+        user_id, skill_id, len(query), len(chunks),
     )
 
     return RetrievalSearchResponse(

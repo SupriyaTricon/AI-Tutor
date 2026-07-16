@@ -18,7 +18,10 @@ class Settings(BaseSettings):
     llm_base_url: str = "https://api.cohere.ai/compatibility/v1"
     llm_api_key: str = ""
     llm_model: str = "command-a-plus-05-2026"
-    llm_max_tokens: int = 1024
+    # Reasoning-capable models (e.g. Cohere Command A) spend a variable chunk
+    # of this budget on internal chain-of-thought before the visible answer —
+    # too low a value causes frequent truncation (finish_reason="length").
+    llm_max_tokens: int = 4096
 
     # Guardrail
     guardrail_threshold: float = 0.35
@@ -34,8 +37,18 @@ class Settings(BaseSettings):
     # Session memory
     session_memory_turns: int = 10
 
-    # Supabase — JWT auth + document storage
-    supabase_jwt_secret: str = ""
+    # Team 2 — recommendation/roadmap API. May be unreachable; callers fall
+    # back to dummy roadmap data (see app/integrations/team2_client.py).
+    team2_api_base_url: str = "http://127.0.0.1:8000/api/v1"
+    team2_api_token: str = ""
+    team2_api_timeout_seconds: float = 3.0
+
+    # Team 4 — assessment eligibility API. Best-effort push; failures are
+    # logged, never raised (see app/integrations/team4_client.py).
+    team4_api_base_url: str = "http://127.0.0.1:8001/api/v1"
+    team4_api_timeout_seconds: float = 3.0
+
+    # Supabase — document storage
     supabase_url: str = ""
     supabase_anon_key: str = ""
     supabase_service_role_key: str = ""

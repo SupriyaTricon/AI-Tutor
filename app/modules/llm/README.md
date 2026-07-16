@@ -2,12 +2,12 @@
 
 **Owner:** Engineer 4
 
-Provides a pluggable interface for LLM generation. GLM-5.2 is the default provider. Adding a new provider requires creating one new file and one line in `factory.py` — nothing else changes.
+Provides a pluggable interface for LLM generation. GLM-5.2 is the default provider. Most hosted providers and local model servers speak the same OpenAI-compatible wire format, so one adapter covers all of them — see `_OPENAI_COMPATIBLE_PROVIDERS` in `factory.py` for the recognized `LLM_PROVIDER` aliases (glm, cohere, openai, groq, together, fireworks, deepseek, mistral, openrouter, perplexity, ollama, vllm). Adding a provider with a genuinely different wire protocol (e.g. Anthropic, Gemini) requires creating one new file and one line in `factory.py` — nothing else changes.
 
 ## Responsibility
 
 - `base.py` — defines the `LLMAdapter` protocol all providers must implement.
-- `glm_adapter.py` — GLM-5.2 implementation via Z.ai's OpenAI-compatible endpoint.
+- `openai_compatible_adapter.py` — generic implementation for any OpenAI-wire-compatible endpoint (covers GLM/Z.ai, Cohere, OpenAI, Groq, and most others).
 - `factory.py` — reads `LLM_PROVIDER` from config and returns the right adapter.
 - `prompt_builder.py` — assembles the system prompt, retrieved chunks, and conversation history into a `list[ChatMessage]`.
 

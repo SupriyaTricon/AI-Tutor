@@ -26,7 +26,7 @@ async def test_create_document_record(db_conn) -> None:
         user_id,
     )
 
-    doc = await svc.create_document_record(skill_id, "test.pdf")
+    doc = await svc.create_document_record(skill_id, "test.pdf", uploaded_by=user_id)
 
     assert doc.id is not None
     assert doc.title == "test.pdf"
@@ -57,7 +57,7 @@ async def test_get_and_set_status(db_conn) -> None:
         user_id,
     )
 
-    doc = await svc.create_document_record(skill_id, "test.pdf")
+    doc = await svc.create_document_record(skill_id, "test.pdf", uploaded_by=user_id)
 
     # Verify set_status works
     await svc._set_status(doc.id, DocumentStatus.INDEXING)
@@ -86,7 +86,7 @@ async def test_run_pipeline_end_to_end(db_conn) -> None:
         user_id,
     )
 
-    doc = await svc.create_document_record(skill_id, "test.pdf")
+    doc = await svc.create_document_record(skill_id, "test.pdf", uploaded_by=user_id)
 
     # Generate a simple 1-page PDF
     pdf_doc = fitz.open()

@@ -18,9 +18,32 @@ from sentence_transformers import SentenceTransformer
 
 logger = logging.getLogger(__name__)
 
+_MODEL_NAME = "BAAI/bge-small-en-v1.5"
+
+
+def _load_model() -> SentenceTransformer:
+    """
+    Load the embedding model, preferring the local cache.
+
+    This model is loaded at import time and gates the whole app's startup, so
+    it must never block on a flaky/slow Hugging Face Hub connectivity check
+    once it's already been downloaded once. Try the local cache first (no
+    network call at all); only fall back to a network-enabled load if it's
+    genuinely not cached yet (e.g. first-time setup on a fresh machine).
+    """
+    try:
+        return SentenceTransformer(_MODEL_NAME, device="cpu", local_files_only=True)
+    except Exception:
+        logger.warning(
+            "%s not found in local cache — downloading from Hugging Face Hub "
+            "(requires network access).",
+            _MODEL_NAME,
+        )
+        return SentenceTransformer(_MODEL_NAME, device="cpu")
+
 
 # Load the model once at module import time and reuse it
-_model = SentenceTransformer("BAAI/bge-small-en-v1.5", device="cpu")
+_model = _load_model()
 
 
 async def embed_chunks(texts: list[str]) -> list[list[float]]:

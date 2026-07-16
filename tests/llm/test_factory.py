@@ -6,16 +6,29 @@ import pytest
 from app.models.shared import SkillLevel
 from app.modules.llm.base import LLMAdapter
 from app.modules.llm.factory import get_llm
-from app.modules.llm.glm_adapter import GLMAdapter
+from app.modules.llm.openai_compatible_adapter import OpenAICompatibleAdapter
 from app.modules.llm.prompt_builder import build_messages
 from app.modules.llm.schemas import ChatMessage
 from app.modules.retrieval.schemas import RetrievedChunk
 
 
 class TestFactory:
-    def test_glm_provider_returns_glm_adapter(self) -> None:
+    def test_glm_provider_returns_openai_compatible_adapter(self) -> None:
         adapter = get_llm()
-        assert isinstance(adapter, GLMAdapter)
+        assert isinstance(adapter, OpenAICompatibleAdapter)
+
+    @pytest.mark.parametrize(
+        "provider",
+        ["glm", "cohere", "openai", "groq", "together", "fireworks", "deepseek", "mistral"],
+    )
+    def test_common_providers_all_resolve_to_openai_compatible_adapter(
+        self, provider: str
+    ) -> None:
+        with patch("app.modules.llm.factory.settings") as mock_settings:
+            mock_settings.llm_provider = provider
+            mock_settings.llm_model = "some-model"
+            adapter = get_llm()
+        assert isinstance(adapter, OpenAICompatibleAdapter)
 
     def test_adapter_satisfies_protocol(self) -> None:
         adapter = get_llm()
@@ -37,7 +50,7 @@ class TestPromptBuilder:
             skill_level=SkillLevel.INTERMEDIATE,
         )
         system = messages[0].content
-        assert "answer only from the provided material" in system.lower()
+        assert "prefer them" in system.lower()
         assert "do not answer questions unrelated" in system.lower()
 
     def test_skill_level_instruction_injected_for_beginner(self) -> None:

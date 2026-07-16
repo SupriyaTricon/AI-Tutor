@@ -49,9 +49,11 @@ session = [
     "langgraph>=0.1.0",
 ]
 
-# Alembic for migrations
+# Alembic for migrations — needs a sync DBAPI driver for SQLAlchemy's
+# engine_from_config; the app itself only ever uses asyncpg at runtime.
 migrations = [
     "alembic>=1.13.0",
+    "psycopg2-binary>=2.9.0",
 ]
 
 # Development tools
