@@ -23,8 +23,13 @@ class Settings(BaseSettings):
     # too low a value causes frequent truncation (finish_reason="length").
     llm_max_tokens: int = 4096
 
-    # Guardrail
-    guardrail_threshold: float = 0.35
+    # Guardrail — cosine similarity floor between a query and the roadmap's
+    # allowed_topics before it counts as in-scope. Empirically calibrated
+    # against bge-small-en-v1.5: genuinely off-topic queries scored 0.47-0.57
+    # against short topic-label phrases (e.g. "Python", "PyTorch"), while
+    # on-topic queries scored 0.82-0.83 — 0.35 let off-topic queries straight
+    # through. Re-tune if guardrail_logs shows false positives/negatives.
+    guardrail_threshold: float = 0.6
 
     # Retrieval — optional cross-encoder reranking (M3)
     retrieval_rerank: bool = False
