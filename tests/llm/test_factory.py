@@ -51,7 +51,8 @@ class TestPromptBuilder:
         )
         system = messages[0].content
         assert "prefer them" in system.lower()
-        assert "do not answer questions unrelated" in system.lower()
+        assert "scope check first" in system.lower()
+        assert "decline" in system.lower()
 
     def test_skill_level_instruction_injected_for_beginner(self) -> None:
         messages = build_messages(
