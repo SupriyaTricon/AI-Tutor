@@ -156,7 +156,7 @@ All variables are documented in [`.env.example`](.env.example). Required variabl
 | `LLM_MODEL` | Model name for the configured provider |
 | `LLM_MAX_TOKENS` | Completion token budget (default `4096`) — reasoning-capable models spend part of this on internal chain-of-thought before the visible answer, so too low a value causes frequent truncation |
 | `SESSION_MEMORY_TURNS` | Max prior turns fetched into the LLM prompt (default `10`; further capped by `HISTORY_CHAR_BUDGET` in `session/memory.py`) |
-| `GUARDRAIL_THRESHOLD` | Cosine similarity cutoff for topic check (default `0.35`) |
+| `GUARDRAIL_THRESHOLD` | Cosine similarity floor for topic check, blocks below this (default `0.6`) |
 | `TEAM2_API_BASE_URL` / `TEAM2_API_TOKEN` / `TEAM2_API_TIMEOUT_SECONDS` | Team 2 roadmap API — falls back to dummy roadmap data if unreachable |
 | `TEAM4_API_BASE_URL` / `TEAM4_API_TIMEOUT_SECONDS` | Team 4 eligibility API — best-effort push, never blocks the caller on failure |
 | `HOST` / `PORT` | Address the API server binds to (default `0.0.0.0` / `8000`) — used by `make run` |
