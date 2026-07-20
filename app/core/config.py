@@ -66,7 +66,7 @@ class Settings(BaseSettings):
     port: int = 8000
 
     # CORS — comma-separated list of allowed frontend origins
-    cors_origins: str = "http://localhost:5173"
+    cors_origins: str = "http://localhost:5173, http://172.16.20.97:5173"
 
     @property
     def cors_origins_list(self) -> list[str]:
