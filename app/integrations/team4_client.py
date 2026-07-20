@@ -34,11 +34,14 @@ async def push_eligibility(payload: EligibilityRequest) -> bool:
     """POST a completion notification to Team 4. Returns True on success, False otherwise."""
     url = f"{settings.team4_api_base_url}/assessment/eligibility/"
     try:
+        headers = {"Content-Type": "application/json"}
+        if settings.team4_api_token:
+            headers["Authorization"] = f"Bearer {settings.team4_api_token}"
         async with httpx.AsyncClient(timeout=settings.team4_api_timeout_seconds) as client:
             response = await client.post(
                 url,
                 json=payload.model_dump(mode="json"),
-                headers={"Content-Type": "application/json"},
+                headers=headers,
             )
             response.raise_for_status()
             return True

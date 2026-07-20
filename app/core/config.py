@@ -51,6 +51,7 @@ class Settings(BaseSettings):
     # Team 4 — assessment eligibility API. Best-effort push; failures are
     # logged, never raised (see app/integrations/team4_client.py).
     team4_api_base_url: str = "http://127.0.0.1:8001/api/v1"
+    team4_api_token: str = ""
     team4_api_timeout_seconds: float = 3.0
 
     # Supabase — document storage
