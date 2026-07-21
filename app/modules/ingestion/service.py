@@ -23,7 +23,7 @@ class IngestionService:
         self.db = db
 
     async def create_document_record(
-        self, skill_id: UUID, filename: str, uploaded_by: UUID
+        self, skill_id: UUID | None, filename: str, uploaded_by: UUID
     ) -> Document:
         """Insert a new document row with status=pending and return it."""
         row = await self.db.fetchrow(
@@ -53,13 +53,19 @@ class IngestionService:
             uploaded_by=row["uploaded_by"],
         )
 
-    async def list_documents(self, skill_id: UUID) -> ListDocumentsResponse:
-        """List all documents ingested for a skill."""
-        rows = await self.db.fetch(
-            "SELECT id, title, status, page_count, created_at FROM documents "
-            "WHERE skill_id = $1 ORDER BY created_at DESC",
-            skill_id,
-        )
+    async def list_documents(self, skill_id: UUID | None = None) -> ListDocumentsResponse:
+        """List documents ingested for a skill, or all documents if skill_id is None."""
+        if skill_id is not None:
+            rows = await self.db.fetch(
+                "SELECT id, title, status, page_count, created_at FROM documents "
+                "WHERE skill_id = $1 ORDER BY created_at DESC",
+                skill_id,
+            )
+        else:
+            rows = await self.db.fetch(
+                "SELECT id, title, status, page_count, created_at FROM documents "
+                "ORDER BY created_at DESC"
+            )
         return ListDocumentsResponse(
             documents=[
                 DocumentSummary(
@@ -173,7 +179,8 @@ class IngestionService:
         await self.db.executemany(
             """
             INSERT INTO document_chunks (
-                document_id, skill_id, chunk_index, chunk_text, embedding, page_number, section_title
+                document_id, skill_id, chunk_index, chunk_text,
+                embedding, page_number, section_title
             )
             VALUES ($1, $2, $3, $4, $5, $6, $7)
             """,

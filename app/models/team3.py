@@ -68,7 +68,7 @@ class SkillContext:
 @dataclass
 class Document:
     id: int
-    skill_id: UUID
+    skill_id: UUID | None
     title: str
     source: DocumentSource
     storage_path: str | None
@@ -82,7 +82,7 @@ class Document:
 class DocumentChunk:
     id: int
     document_id: int
-    skill_id: UUID  # denormalised for fast scoped retrieval
+    skill_id: UUID | None  # denormalised for fast scoped retrieval
     chunk_text: str
     embedding: list[float]
     section_title: str | None
