@@ -22,19 +22,20 @@ async def upload_document(
     db: Team3DB,
     shared_db: SharedDB,
     user_id: UUID = Form(...),
-    skill_id: UUID = Form(...),
+    skill_id: UUID | None = Form(None),
 ) -> UploadDocumentResponse:
     """
-    Upload a PDF or DOCX document for a given skill.
+    Upload a PDF or DOCX document for a given skill or globally.
 
     The document is ingested asynchronously. Poll /tutor/documents/{document_id}/status
     to check progress.
     """
-    skill_detail = await shared_db.get_user_skill_detail(user_id, skill_id)
-    if not skill_detail:
-        raise HTTPException(
-            status_code=403, detail=f"Skill {skill_id} is not assigned to user {user_id}."
-        )
+    if skill_id is not None:
+        skill_detail = await shared_db.get_user_skill_detail(user_id, skill_id)
+        if not skill_detail:
+            raise HTTPException(
+                status_code=403, detail=f"Skill {skill_id} is not assigned to user {user_id}."
+            )
 
     filename = file.filename or "unnamed"
     if not (filename.lower().endswith(".pdf") or filename.lower().endswith(".docx")):
@@ -62,14 +63,15 @@ async def list_documents(
     db: Team3DB,
     shared_db: SharedDB,
     user_id: UUID = Query(...),
-    skill_id: UUID = Query(...),
+    skill_id: UUID | None = Query(None),
 ) -> ListDocumentsResponse:
-    """List documents ingested for a skill."""
-    skill_detail = await shared_db.get_user_skill_detail(user_id, skill_id)
-    if not skill_detail:
-        raise HTTPException(
-            status_code=403, detail=f"Skill {skill_id} is not assigned to user {user_id}."
-        )
+    """List documents ingested for a skill or globally."""
+    if skill_id is not None:
+        skill_detail = await shared_db.get_user_skill_detail(user_id, skill_id)
+        if not skill_detail:
+            raise HTTPException(
+                status_code=403, detail=f"Skill {skill_id} is not assigned to user {user_id}."
+            )
 
     svc = IngestionService(db)
     return await svc.list_documents(skill_id)
