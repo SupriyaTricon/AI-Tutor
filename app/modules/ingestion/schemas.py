@@ -1,12 +1,10 @@
 from datetime import datetime
-from uuid import UUID
 
 from pydantic import BaseModel, Field
 
 
 class UploadDocumentResponse(BaseModel):
     document_id: str
-    skill_id: UUID | None = None
     title: str
     status: str = "indexing"
 

@@ -1,9 +1,7 @@
 """
 Tests for the RAG retrieval service (M3).
 
-The service searches `document_chunks` via pgvector. These tests mock the
-asyncpg connection to validate the SQL column names, the skill_id
-scoping guardrail, and the shape of the returned RetrievedChunk objects.
+The service searches `document_chunks` globally via pgvector.
 """
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -47,10 +45,10 @@ def _fake_db_row(document_id: str, chunk_index: int, similarity: float = 0.85) -
 class TestRetrievalPgvector:
     """
     Validate the pgvector SQL path using a mocked asyncpg connection.
-    These tests verify the correct Supabase schema column names are used.
+    These tests verify the correct Supabase schema column names are used globally.
     """
 
-    def _mock_pool(self, rows: list[dict]) -> MagicMock:
+    def _mock_pool(self, rows: list[dict]) -> tuple[MagicMock, AsyncMock]:
         """Build a mock pool whose acquire() context manager yields a connection."""
         conn = AsyncMock()
         conn.fetch.return_value = rows
@@ -68,23 +66,23 @@ class TestRetrievalPgvector:
              patch(_POOL, return_value=pool), \
              patch(_REGISTER, new=AsyncMock()):
             svc = RetrievalService()
-            results = await svc.retrieve("what is a function", skill_id="skill-123", top_k=6)
+            results = await svc.retrieve("what is a function", top_k=6)
 
         assert len(results) == 6
         assert all(isinstance(c, RetrievedChunk) for c in results)
 
-    async def test_skill_id_passed_as_second_sql_param(self) -> None:
-        """skill_id must be $2 in the SQL — this is the retrieval guardrail."""
+    async def test_top_k_passed_as_second_sql_param(self) -> None:
+        """top_k must be $2 in the SQL query when skill_id filtering is removed."""
         pool, conn = self._mock_pool([_fake_db_row("doc-b", 0)])
 
         with patch(_EMBED, new=AsyncMock(return_value=[_make_embedding()])), \
              patch(_POOL, return_value=pool), \
              patch(_REGISTER, new=AsyncMock()):
             svc = RetrievalService()
-            await svc.retrieve("query", skill_id="my-skill-id", top_k=3)
+            await svc.retrieve("query", top_k=3)
 
         call_args = conn.fetch.call_args
-        assert call_args.args[2] == "my-skill-id", "skill_id must be $2 in SQL query"
+        assert call_args.args[2] == 3, "top_k must be $2 in SQL query"
 
     async def test_chunk_id_built_from_document_id_and_chunk_index(self) -> None:
         """chunk_id = '{document_id}:{chunk_index}' — validates schema column names."""
@@ -95,25 +93,16 @@ class TestRetrievalPgvector:
              patch(_POOL, return_value=pool), \
              patch(_REGISTER, new=AsyncMock()):
             svc = RetrievalService()
-            results = await svc.retrieve("query", skill_id="skill-x", top_k=1)
+            results = await svc.retrieve("query", top_k=1)
 
         assert results[0].chunk_id == "doc-uuid-123:5"
         assert results[0].doc_id == "doc-uuid-123"
 
-    async def test_empty_skill_id_returns_empty_list(self) -> None:
-        """An empty skill_id must short-circuit to [] (no query, no leakage)."""
-        with patch(_EMBED, new=AsyncMock(return_value=[_make_embedding()])):
-            svc = RetrievalService()
-            results = await svc.retrieve("query", skill_id="", top_k=6)
-
-        assert results == []
-
     async def test_returns_empty_when_pool_unavailable(self) -> None:
-        """With no DB pool configured, retrieval returns [] (grounded=False upstream)."""
+        """With no DB pool configured, retrieval returns []."""
         with patch(_EMBED, new=AsyncMock(return_value=[_make_embedding()])), \
              patch(_POOL, return_value=None):
             svc = RetrievalService()
-            results = await svc.retrieve("query", skill_id="skill-x", top_k=6)
+            results = await svc.retrieve("query", top_k=6)
 
         assert results == []
-

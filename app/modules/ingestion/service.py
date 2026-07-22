@@ -22,19 +22,16 @@ class IngestionService:
     def __init__(self, db: asyncpg.Connection) -> None:
         self.db = db
 
-    async def create_document_record(
-        self, skill_id: UUID | None, filename: str, uploaded_by: UUID
-    ) -> Document:
+    async def create_document_record(self, filename: str, uploaded_by: UUID) -> Document:
         """Insert a new document row with status=pending and return it."""
         row = await self.db.fetchrow(
             """
             INSERT INTO documents (skill_id, title, source, status, uploaded_by)
-            VALUES ($1, $2, 'upload', 'pending', $3)
+            VALUES (NULL, $1, 'upload', 'pending', $2)
             RETURNING
                 id, skill_id, title, source, storage_path, status, page_count, created_at,
                 uploaded_by
             """,
-            skill_id,
             filename,
             uploaded_by,
         )
@@ -53,19 +50,12 @@ class IngestionService:
             uploaded_by=row["uploaded_by"],
         )
 
-    async def list_documents(self, skill_id: UUID | None = None) -> ListDocumentsResponse:
-        """List documents ingested for a skill, or all documents if skill_id is None."""
-        if skill_id is not None:
-            rows = await self.db.fetch(
-                "SELECT id, title, status, page_count, created_at FROM documents "
-                "WHERE skill_id = $1 ORDER BY created_at DESC",
-                skill_id,
-            )
-        else:
-            rows = await self.db.fetch(
-                "SELECT id, title, status, page_count, created_at FROM documents "
-                "ORDER BY created_at DESC"
-            )
+    async def list_documents(self) -> ListDocumentsResponse:
+        """List all documents ingested globally."""
+        rows = await self.db.fetch(
+            "SELECT id, title, status, page_count, created_at FROM documents "
+            "ORDER BY created_at DESC"
+        )
         return ListDocumentsResponse(
             documents=[
                 DocumentSummary(
@@ -153,12 +143,12 @@ class IngestionService:
         embeddings: list[list[float]],
     ) -> None:
         row = await self.db.fetchrow(
-            "SELECT skill_id FROM documents WHERE id = $1",
+            "SELECT id FROM documents WHERE id = $1",
             doc_id,
         )
         if not row:
             raise DocumentNotFoundError(f"Document with ID {doc_id} not found.")
-        skill_id = row["skill_id"]
+        skill_id = None
 
         records = []
         for i, (chunk, embedding) in enumerate(zip(chunks, embeddings, strict=True)):
