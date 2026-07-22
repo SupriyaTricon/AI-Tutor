@@ -18,6 +18,8 @@ import logging
 
 import numpy as np
 
+import asyncpg
+
 from app.core.config import settings
 from app.core.database import get_team3_pool
 from app.modules.ingestion.embedder import embed_chunks
@@ -37,17 +39,16 @@ class RetrievalService:
     (used by LangGraph nodes which run outside FastAPI's DI context).
     """
 
-    def __init__(self, db=None) -> None:
+    def __init__(self, db: asyncpg.Connection | None = None) -> None:
         self.db = db  # optional pre-acquired asyncpg connection
 
     async def retrieve(
         self,
         query: str,
-        skill_id: str | None = None,
         top_k: int = DEFAULT_TOP_K,
     ) -> list[RetrievedChunk]:
         """
-        Embed the query and return the top-k most similar chunks for the skill or globally.
+        Embed the query and return the top-k most similar chunks globally.
 
         When RETRIEVAL_RERANK is enabled a wider candidate pool is fetched and a
         cross-encoder re-orders it down to top_k.
@@ -61,42 +62,38 @@ class RetrievalService:
         if settings.retrieval_rerank:
             fetch_k = max(top_k, settings.retrieval_rerank_candidates)
 
-        # 2/3. pgvector cosine search on document_chunks (skill-scoped or global).
+        # 2/3. pgvector cosine search on document_chunks globally.
         if self.db is not None:
-            chunks = await self._retrieve_pgvector(self.db, query_vector, skill_id, fetch_k)
+            chunks = await self._retrieve_pgvector(self.db, query_vector, fetch_k)
         else:
             pool = get_team3_pool()
             if pool is None:
-                logger.warning(
-                    "Team 3 DB pool unavailable — no chunks retrieved for skill=%s", skill_id
-                )
+                logger.warning("Team 3 DB pool unavailable — no chunks retrieved")
                 return []
             async with pool.acquire() as conn:
-                chunks = await self._retrieve_pgvector(conn, query_vector, skill_id, fetch_k)
+                chunks = await self._retrieve_pgvector(conn, query_vector, fetch_k)
 
-        logger.info("Retrieved %d chunks skill=%s query_len=%d", len(chunks), skill_id, len(query))
+        logger.info("Retrieved %d chunks query_len=%d", len(chunks), len(query))
 
         # 5. Optionally rerank the candidates down to top_k.
         if settings.retrieval_rerank and chunks:
             from app.modules.retrieval.reranker import rerank
 
             chunks = rerank(query, chunks, top_k=top_k)
-            logger.info("Reranked to %d chunks skill=%s", len(chunks), skill_id)
+            logger.info("Reranked to %d chunks", len(chunks))
 
         # 6. Return the ranked chunk list.
         return chunks
 
     @staticmethod
     async def _retrieve_pgvector(
-        conn,
+        conn: asyncpg.Connection,
         query_vector: list[float],
-        skill_id: str | None,
         top_k: int,
     ) -> list[RetrievedChunk]:
-        """pgvector HNSW cosine similarity search over the `document_chunks` table.
+        """pgvector HNSW cosine similarity search over the `document_chunks` table globally.
 
         Columns used:
-          skill_id    — scopes search to matching skill or global (NULL) chunks
           document_id — FK to the documents table
           chunk_index — used together with document_id to build a unique chunk_id
         """
@@ -111,13 +108,12 @@ class RetrievalService:
             chunk_text,
             1 - (embedding <=> $1::vector)  AS similarity
         FROM document_chunks
-        WHERE ($2::text IS NULL OR skill_id::text = $2::text OR skill_id IS NULL)
         ORDER BY embedding <=> $1::vector
-        LIMIT $3
+        LIMIT $2
         """
         await pv_asyncpg.register_vector(conn)
         qv = np.array(query_vector, dtype=np.float32)
-        rows = await conn.fetch(_SQL, qv, skill_id, top_k)
+        rows = await conn.fetch(_SQL, qv, top_k)
         return [
             RetrievedChunk(
                 chunk_id=f"{row['document_id']}:{row['chunk_index']}",
