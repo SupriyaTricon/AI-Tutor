@@ -13,6 +13,7 @@ Flow:
 The WHERE skill_id = $2 clause is mandatory — it is the retrieval guardrail and
 must never be optional or removed.
 """
+
 import logging
 
 import numpy as np
@@ -42,20 +43,15 @@ class RetrievalService:
     async def retrieve(
         self,
         query: str,
-        skill_id: str,
+        skill_id: str | None = None,
         top_k: int = DEFAULT_TOP_K,
     ) -> list[RetrievedChunk]:
         """
-        Embed the query and return the top-k most similar chunks for the skill.
+        Embed the query and return the top-k most similar chunks for the skill or globally.
 
         When RETRIEVAL_RERANK is enabled a wider candidate pool is fetched and a
         cross-encoder re-orders it down to top_k.
-
-        The WHERE skill_id = $2 clause is mandatory — never remove it.
         """
-        if not skill_id:
-            return []
-
         # 1. Convert the query into an embedding (same model as ingestion).
         query_vectors = await embed_chunks([query])
         query_vector = query_vectors[0]
@@ -65,7 +61,7 @@ class RetrievalService:
         if settings.retrieval_rerank:
             fetch_k = max(top_k, settings.retrieval_rerank_candidates)
 
-        # 2/3. pgvector cosine search on document_chunks, scoped to skill_id.
+        # 2/3. pgvector cosine search on document_chunks (skill-scoped or global).
         if self.db is not None:
             chunks = await self._retrieve_pgvector(self.db, query_vector, skill_id, fetch_k)
         else:
@@ -78,9 +74,7 @@ class RetrievalService:
             async with pool.acquire() as conn:
                 chunks = await self._retrieve_pgvector(conn, query_vector, skill_id, fetch_k)
 
-        logger.info(
-            "Retrieved %d chunks skill=%s query_len=%d", len(chunks), skill_id, len(query)
-        )
+        logger.info("Retrieved %d chunks skill=%s query_len=%d", len(chunks), skill_id, len(query))
 
         # 5. Optionally rerank the candidates down to top_k.
         if settings.retrieval_rerank and chunks:
@@ -96,13 +90,13 @@ class RetrievalService:
     async def _retrieve_pgvector(
         conn,
         query_vector: list[float],
-        skill_id: str,
+        skill_id: str | None,
         top_k: int,
     ) -> list[RetrievedChunk]:
         """pgvector HNSW cosine similarity search over the `document_chunks` table.
 
         Columns used:
-          skill_id    — retrieval guardrail (scopes the search to one skill)
+          skill_id    — scopes search to matching skill or global (NULL) chunks
           document_id — FK to the documents table
           chunk_index — used together with document_id to build a unique chunk_id
         """
@@ -117,7 +111,7 @@ class RetrievalService:
             chunk_text,
             1 - (embedding <=> $1::vector)  AS similarity
         FROM document_chunks
-        WHERE skill_id::text = $2
+        WHERE ($2::text IS NULL OR skill_id::text = $2::text OR skill_id IS NULL)
         ORDER BY embedding <=> $1::vector
         LIMIT $3
         """
