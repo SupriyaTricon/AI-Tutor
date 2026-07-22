@@ -85,7 +85,7 @@ async def _guard_node(state: TutorState, config: RunnableConfig) -> TutorState:
 async def _retrieve_node(state: TutorState, config: RunnableConfig) -> TutorState:
     db = _get_db(config)
     retrieval = RetrievalService(db)
-    chunks = await retrieval.retrieve(state["query"], str(state["skill_id"]))
+    chunks = await retrieval.retrieve(state["query"])
     return {**state, "chunks": chunks}
 
 
