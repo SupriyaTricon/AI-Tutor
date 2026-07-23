@@ -100,7 +100,7 @@ async def sync_skill_context(
     skill_level = existing["skill_level"] if existing else DEFAULT_SKILL_LEVEL
 
     target_role_hint = skill_detail.get("targeted_role")
-    roadmap = await fetch_roadmap(str(skill_id), target_role_hint=target_role_hint)
+    roadmap = await fetch_roadmap(str(user_id), str(skill_id), target_role_hint=target_role_hint)
 
     skill_name = _derive_skill_name(
         skill_detail.get("skills_gap_analysis"), fallback=roadmap.target_role or "Unknown skill"

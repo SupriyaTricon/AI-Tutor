@@ -52,26 +52,37 @@ class Team2Roadmap(BaseModel):
     created_at: str | None = None
 
 
-async def fetch_roadmap(skill_id: str, target_role_hint: str | None = None) -> Team2Roadmap:
+async def fetch_roadmap(
+    user_id: str, skill_id: str, target_role_hint: str | None = None
+) -> Team2Roadmap:
     """
-    Fetch the learning roadmap for a skill from Team 2.
+    Fetch the learning roadmap for a user's skill from Team 2.
+
+    Team 2 returns a list of roadmaps scoped to the requested skill_id — an
+    "active" one is preferred, falling back to the first entry when none is
+    marked active.
 
     On any failure, logs a warning and returns a dummy roadmap instead of
     raising — callers should never have to special-case Team 2 being down.
     """
-    url = f"{settings.team2_api_base_url}/learning/{skill_id}/roadmap"
+    url = f"{settings.team2_api_base_url}/employees/{user_id}/roadmaps"
     headers = {"Accept": "application/json"}
     if settings.team2_api_token:
         headers["Authorization"] = f"Bearer {settings.team2_api_token}"
 
     try:
         async with httpx.AsyncClient(timeout=settings.team2_api_timeout_seconds) as client:
-            response = await client.get(url, headers=headers)
+            response = await client.get(url, headers=headers, params={"skill_id": skill_id})
             response.raise_for_status()
-            return Team2Roadmap.model_validate(response.json())
+            payload = response.json()
+            if not isinstance(payload, list) or not payload:
+                raise ValueError("Expected a non-empty list of roadmaps")
+            roadmaps = [Team2Roadmap.model_validate(item) for item in payload]
+            return next((r for r in roadmaps if r.status == "active"), roadmaps[0])
     except (httpx.HTTPError, ValidationError, ValueError) as exc:
         logger.warning(
-            "Team 2 roadmap fetch failed for skill_id=%s (%s) — using dummy roadmap.",
+            "Team 2 roadmap fetch failed for user_id=%s skill_id=%s (%s) — using dummy roadmap.",
+            user_id,
             skill_id,
             exc,
         )
